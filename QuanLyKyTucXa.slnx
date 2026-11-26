@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/QuanLyKyTucXa.BLL/QuanLyKyTucXa.BLL.csproj" />
+    <Project Path="src/QuanLyKyTucXa.DAL/QuanLyKyTucXa.DAL.csproj" />
+    <Project Path="src/QuanLyKyTucXa.Domain/QuanLyKyTucXa.Domain.csproj" />
+    <Project Path="src/QuanLyKyTucXa.UI/QuanLyKyTucXa.UI.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/QuanLyKyTucXa.IntegrationTests/QuanLyKyTucXa.IntegrationTests.csproj" />
+    <Project Path="tests/QuanLyKyTucXa.UnitTests/QuanLyKyTucXa.UnitTests.csproj" />
+  </Folder>
+</Solution>
