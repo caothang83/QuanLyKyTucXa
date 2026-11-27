@@ -85,6 +85,7 @@ internal static class Program
         services.AddScoped<IDomainEventHandler<ViolationRecordedEvent>, ViolationRecordedFeeHandler>();
         services.AddTransient<frm013_dm_dich_vu_bieu_gia>();
         services.AddTransient<frm022_nv_chot_dien_nuoc>();
+        services.AddTransient<frm023_nv_hoa_don_thu_tien>();
         // ======================================================================
     }
 
