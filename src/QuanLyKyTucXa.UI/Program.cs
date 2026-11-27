@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using QuanLyKyTucXa.BLL.Common;
+using QuanLyKyTucXa.BLL.Patterns.Strategy;
 using QuanLyKyTucXa.BLL.Services;
 using QuanLyKyTucXa.DAL.Database;
 using QuanLyKyTucXa.DAL.Repositories;
@@ -69,10 +70,16 @@ internal static class Program
         // ======================================================================
 
         // ==================== VÙNG ĐĂNG KÝ SERVICE CỦA TV2 ====================
+        services.AddSingleton<StandardTieredPricingStrategy>();
+        services.AddSingleton<PolicyDiscountPricingStrategy>();
         services.AddScoped<IDichVuRepository, DichVuRepository>();
         services.AddScoped<IChiSoDienNuocRepository, ChiSoDienNuocRepository>();
+        services.AddScoped<IPhieuThuRepository, PhieuThuRepository>();
+        services.AddScoped<IHoaDonRepository, HoaDonRepository>();
         services.AddScoped<ServiceCatalogService>();
         services.AddScoped<UtilityMeterService>();
+        services.AddScoped<BillingService>();
+        services.AddScoped<IBillingQueryService>(sp => sp.GetRequiredService<BillingService>());
         services.AddTransient<frm013_dm_dich_vu_bieu_gia>();
         services.AddTransient<frm022_nv_chot_dien_nuoc>();
         // ======================================================================
