@@ -10,6 +10,7 @@ using QuanLyKyTucXa.Domain.Events;
 using QuanLyKyTucXa.Domain.Exceptions;
 using QuanLyKyTucXa.UI.Forms;
 using QuanLyKyTucXa.UI.Forms.DanhMuc;
+using QuanLyKyTucXa.UI.Forms.NghiepVu;
 
 namespace QuanLyKyTucXa.UI;
 
@@ -68,8 +69,12 @@ internal static class Program
         // ======================================================================
 
         // ==================== VÙNG ĐĂNG KÝ SERVICE CỦA TV2 ====================
-        // TV2 đăng ký Repositories, Services (ServiceCatalog, UtilityMeter, Billing, Report),
-        // IBillingQueryService, Strategy, Factory, EventHandlers và các Form (frm013, frm022..frm023, frm031..frm032) tại đây.
+        services.AddScoped<IDichVuRepository, DichVuRepository>();
+        services.AddScoped<IChiSoDienNuocRepository, ChiSoDienNuocRepository>();
+        services.AddScoped<ServiceCatalogService>();
+        services.AddScoped<UtilityMeterService>();
+        services.AddTransient<frm013_dm_dich_vu_bieu_gia>();
+        services.AddTransient<frm022_nv_chot_dien_nuoc>();
         // ======================================================================
     }
 
