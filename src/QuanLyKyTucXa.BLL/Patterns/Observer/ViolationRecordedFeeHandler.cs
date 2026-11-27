@@ -52,6 +52,9 @@ public class ViolationRecordedFeeHandler : IDomainEventHandler<ViolationRecorded
         if (phongId <= 0)
             return;
 
+        var hanMacDinh = domainEvent.NgayViPham.Date.AddDays(7);
+        var hanThanhToan = hanMacDinh < DateTime.Today ? DateTime.Today.AddDays(7) : hanMacDinh;
+
         var dto = new InvoiceCreateDto
         {
             HopDongId = domainEvent.HopDongId,
@@ -59,7 +62,7 @@ public class ViolationRecordedFeeHandler : IDomainEventHandler<ViolationRecorded
             SinhVienId = domainEvent.SinhVienId,
             Thang = domainEvent.NgayViPham.Month,
             Nam = domainEvent.NgayViPham.Year,
-            HanThanhToan = domainEvent.NgayViPham.AddDays(7),
+            HanThanhToan = hanThanhToan,
             NguoiLapId = domainEvent.NguoiGhiNhanId,
             TienPhong = 0m,
             TienCoc = 0m,
