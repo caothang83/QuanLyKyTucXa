@@ -271,3 +271,44 @@ public class ContractService : IContractQueryService
         }
     }
 }
+
+/// <summary>
+/// Cài đặt thuần đọc (Query) cho IContractQueryService nhằm phá Circular Dependency trong DI giữa ContractService ↔ BillingService.
+/// </summary>
+public class ContractQueryService : IContractQueryService
+{
+    private readonly IHopDongRepository _hopDongRepository;
+    private readonly IPhongRepository _phongRepository;
+    private readonly ISinhVienRepository _sinhVienRepository;
+
+    public ContractQueryService(
+        IHopDongRepository hopDongRepository,
+        IPhongRepository phongRepository,
+        ISinhVienRepository sinhVienRepository)
+    {
+        _hopDongRepository = hopDongRepository ?? throw new ArgumentNullException(nameof(hopDongRepository));
+        _phongRepository = phongRepository ?? throw new ArgumentNullException(nameof(phongRepository));
+        _sinhVienRepository = sinhVienRepository ?? throw new ArgumentNullException(nameof(sinhVienRepository));
+    }
+
+    public HopDong? GetActiveContractByStudentId(int sinhVienId)
+        => _hopDongRepository.GetActiveBySinhVienId(sinhVienId);
+
+    public IReadOnlyList<HopDong> GetActiveContractsByRoomId(int phongId)
+        => _hopDongRepository.GetActiveByPhongId(phongId);
+
+    public IReadOnlyList<HopDong> GetAllActiveContracts()
+        => _hopDongRepository.GetByTrangThai(TrangThaiHopDong.HieuLuc);
+
+    public bool IsStudentPolicyEligible(int sinhVienId)
+        => _sinhVienRepository.GetById(sinhVienId)?.DienChinhSach ?? false;
+
+    public int CountActiveStudents()
+        => _hopDongRepository.GetByTrangThai(TrangThaiHopDong.HieuLuc).Count;
+
+    public int CountTotalBeds()
+        => _phongRepository.GetAll().Sum(p => p.SucChua);
+
+    public int CountOccupiedBeds()
+        => _phongRepository.GetAll().Sum(p => p.SoNguoiDangO);
+}
