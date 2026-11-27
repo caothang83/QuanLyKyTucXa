@@ -1,11 +1,15 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using QuanLyKyTucXa.BLL.Common;
+using QuanLyKyTucXa.BLL.Services;
 using QuanLyKyTucXa.DAL.Database;
+using QuanLyKyTucXa.DAL.Repositories;
 using QuanLyKyTucXa.Domain.Contracts;
+using QuanLyKyTucXa.Domain.Contracts.Repositories;
 using QuanLyKyTucXa.Domain.Events;
 using QuanLyKyTucXa.Domain.Exceptions;
 using QuanLyKyTucXa.UI.Forms;
+using QuanLyKyTucXa.UI.Forms.DanhMuc;
 
 namespace QuanLyKyTucXa.UI;
 
@@ -58,8 +62,9 @@ internal static class Program
         // ======================================================================
 
         // ==================== VÙNG ĐĂNG KÝ SERVICE CỦA TV2 ====================
-        // TV2 đăng ký Repositories, Services (ServiceCatalog, UtilityMeter, Billing, Report),
-        // IBillingQueryService, Strategy, Factory, EventHandlers và các Form (frm013, frm022..frm023, frm031..frm032) tại đây.
+        services.AddScoped<IDichVuRepository, DichVuRepository>();
+        services.AddScoped<ServiceCatalogService>();
+        services.AddTransient<frm013_dm_dich_vu_bieu_gia>();
         // ======================================================================
     }
 
