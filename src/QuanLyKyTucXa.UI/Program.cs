@@ -62,9 +62,16 @@ internal static class Program
         services.AddSingleton<PasswordHasher>();
         services.AddSingleton<AuthorizationGuard>();
         services.AddScoped<INguoiDungRepository, NguoiDungRepository>();
+        services.AddScoped<IToaNhaRepository, ToaNhaRepository>();
+        services.AddScoped<IPhongRepository, PhongRepository>();
+        services.AddScoped<ISinhVienRepository, SinhVienRepository>();
         services.AddScoped<AuthService>();
+        services.AddScoped<RoomManagementService>();
+        services.AddScoped<StudentService>();
         services.AddTransient<frm000_dang_nhap>();
         services.AddTransient<frm010_dm_nguoi_dung>();
+        services.AddTransient<frm011_dm_toa_nha_phong>();
+        services.AddTransient<frm012_dm_sinh_vien>();
         // ======================================================================
 
         // ==================== VÙNG ĐĂNG KÝ SERVICE CỦA TV2 ====================
