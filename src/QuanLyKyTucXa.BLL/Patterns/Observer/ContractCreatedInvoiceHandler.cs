@@ -23,6 +23,9 @@ public class ContractCreatedInvoiceHandler : IDomainEventHandler<ContractCreated
         if (domainEvent.TienCoc <= 0 && domainEvent.GiaThueThang <= 0)
             return;
 
+        var hanMacDinh = domainEvent.NgayBatDau.Date.AddDays(7);
+        var hanThanhToan = hanMacDinh < DateTime.Today ? DateTime.Today.AddDays(7) : hanMacDinh;
+
         var dto = new InvoiceCreateDto
         {
             HopDongId = domainEvent.HopDongId,
@@ -30,7 +33,7 @@ public class ContractCreatedInvoiceHandler : IDomainEventHandler<ContractCreated
             SinhVienId = domainEvent.SinhVienId,
             Thang = domainEvent.NgayBatDau.Month,
             Nam = domainEvent.NgayBatDau.Year,
-            HanThanhToan = domainEvent.NgayBatDau.AddDays(7),
+            HanThanhToan = hanThanhToan,
             NguoiLapId = domainEvent.NguoiLapId,
             TienCoc = domainEvent.TienCoc,
             TienPhong = domainEvent.GiaThueThang,
