@@ -102,6 +102,7 @@ internal static class Program
         services.AddTransient<frm022_nv_chot_dien_nuoc>();
         services.AddTransient<frm023_nv_hoa_don_thu_tien>();
         services.AddTransient<frm031_bc_doanh_thu_cong_no>();
+        services.AddTransient<frm032_bc_dashboard_tong_hop>();
         // ======================================================================
     }
 
