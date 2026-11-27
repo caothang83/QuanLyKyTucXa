@@ -11,6 +11,7 @@ using QuanLyKyTucXa.Domain.Contracts.Repositories;
 using QuanLyKyTucXa.Domain.Events;
 using QuanLyKyTucXa.Domain.Exceptions;
 using QuanLyKyTucXa.UI.Forms;
+using QuanLyKyTucXa.UI.Forms.BaoCao;
 using QuanLyKyTucXa.UI.Forms.DanhMuc;
 using QuanLyKyTucXa.UI.Forms.NghiepVu;
 
@@ -69,16 +70,20 @@ internal static class Program
         services.AddScoped<IPhongRepository, PhongRepository>();
         services.AddScoped<ISinhVienRepository, SinhVienRepository>();
         services.AddScoped<IHopDongRepository, HopDongRepository>();
+        services.AddScoped<IViPhamRepository, ViPhamRepository>();
         services.AddScoped<AuthService>();
         services.AddScoped<RoomManagementService>();
         services.AddScoped<StudentService>();
         services.AddScoped<ContractService>();
         services.AddScoped<IContractQueryService>(sp => sp.GetRequiredService<ContractService>());
+        services.AddScoped<ViolationService>();
         services.AddTransient<frm000_dang_nhap>();
         services.AddTransient<frm010_dm_nguoi_dung>();
         services.AddTransient<frm011_dm_toa_nha_phong>();
         services.AddTransient<frm012_dm_sinh_vien>();
         services.AddTransient<frm020_nv_hop_dong>();
+        services.AddTransient<frm021_nv_vi_pham_su_co>();
+        services.AddTransient<frm030_bc_luu_tru_lap_day>();
         // ======================================================================
 
         // ==================== VÙNG ĐĂNG KÝ SERVICE CỦA TV2 ====================
