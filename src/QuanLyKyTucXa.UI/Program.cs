@@ -1,0 +1,72 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using QuanLyKyTucXa.BLL.Common;
+using QuanLyKyTucXa.DAL.Database;
+using QuanLyKyTucXa.Domain.Contracts;
+using QuanLyKyTucXa.Domain.Events;
+using QuanLyKyTucXa.Domain.Exceptions;
+using QuanLyKyTucXa.UI.Forms;
+
+namespace QuanLyKyTucXa.UI;
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main()
+    {
+        ApplicationConfiguration.Initialize();
+
+        Application.ThreadException += (_, args) => HandleException(args.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception ex)
+            {
+                HandleException(ex);
+            }
+        };
+
+        var configuration = new ConfigurationBuilder()
+            .SetBasePath(AppContext.BaseDirectory)
+            .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
+            .Build();
+
+        var services = new ServiceCollection();
+        ConfigureServices(services, configuration);
+
+        using var serviceProvider = services.BuildServiceProvider();
+        var mainForm = serviceProvider.GetRequiredService<frm001_main_shell>();
+        Application.Run(mainForm);
+    }
+
+    private static void ConfigureServices(IServiceCollection services, IConfiguration configuration)
+    {
+        // ==================== VÙNG ĐĂNG KÝ DÙNG CHUNG (SHARED) ====================
+        var connectionString = configuration.GetConnectionString("DefaultConnection")
+            ?? throw new InvalidOperationException("Thiếu cấu hình ConnectionStrings:DefaultConnection trong appsettings.json.");
+
+        services.AddSingleton(configuration);
+        services.AddSingleton(new DbConnectionFactory(connectionString));
+        services.AddScoped<SqlUnitOfWork>();
+        services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<SqlUnitOfWork>());
+        services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
+        services.AddTransient<frm001_main_shell>();
+        // ==========================================================================
+
+        // ==================== VÙNG ĐĂNG KÝ SERVICE CỦA TV1 ====================
+        // TV1 đăng ký Repositories, Services (Auth, Room, Student, Contract, Violation),
+        // IContractQueryService và các Form (frm000, frm010..frm012, frm020..frm021, frm030) tại đây.
+        // ======================================================================
+
+        // ==================== VÙNG ĐĂNG KÝ SERVICE CỦA TV2 ====================
+        // TV2 đăng ký Repositories, Services (ServiceCatalog, UtilityMeter, Billing, Report),
+        // IBillingQueryService, Strategy, Factory, EventHandlers và các Form (frm013, frm022..frm023, frm031..frm032) tại đây.
+        // ======================================================================
+    }
+
+    private static void HandleException(Exception ex)
+    {
+        var icon = ex is DomainException ? MessageBoxIcon.Warning : MessageBoxIcon.Error;
+        var title = ex is DomainException ? "Thông báo nghiệp vụ" : "Lỗi hệ thống";
+        MessageBox.Show(ex.Message, title, MessageBoxButtons.OK, icon);
+    }
+}
