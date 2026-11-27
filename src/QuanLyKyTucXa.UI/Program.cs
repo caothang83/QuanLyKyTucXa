@@ -12,6 +12,7 @@ using QuanLyKyTucXa.Domain.Contracts.Repositories;
 using QuanLyKyTucXa.Domain.Events;
 using QuanLyKyTucXa.Domain.Exceptions;
 using QuanLyKyTucXa.UI.Forms;
+using QuanLyKyTucXa.UI.Forms.BaoCao;
 using QuanLyKyTucXa.UI.Forms.DanhMuc;
 using QuanLyKyTucXa.UI.Forms.NghiepVu;
 
@@ -94,11 +95,13 @@ internal static class Program
         services.AddScoped<UtilityMeterService>();
         services.AddScoped<BillingService>();
         services.AddScoped<IBillingQueryService, BillingQueryService>();
+        services.AddScoped<ReportService>();
         services.AddScoped<IDomainEventHandler<ContractCreatedEvent>, ContractCreatedInvoiceHandler>();
         services.AddScoped<IDomainEventHandler<ViolationRecordedEvent>, ViolationRecordedFeeHandler>();
         services.AddTransient<frm013_dm_dich_vu_bieu_gia>();
         services.AddTransient<frm022_nv_chot_dien_nuoc>();
         services.AddTransient<frm023_nv_hoa_don_thu_tien>();
+        services.AddTransient<frm031_bc_doanh_thu_cong_no>();
         // ======================================================================
     }
 
