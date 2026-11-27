@@ -91,7 +91,7 @@ internal static class Program
         services.AddScoped<ServiceCatalogService>();
         services.AddScoped<UtilityMeterService>();
         services.AddScoped<BillingService>();
-        services.AddScoped<IBillingQueryService>(sp => sp.GetRequiredService<BillingService>());
+        services.AddScoped<IBillingQueryService, BillingQueryService>();
         services.AddScoped<IDomainEventHandler<ContractCreatedEvent>, ContractCreatedInvoiceHandler>();
         services.AddScoped<IDomainEventHandler<ViolationRecordedEvent>, ViolationRecordedFeeHandler>();
         services.AddTransient<frm013_dm_dich_vu_bieu_gia>();
