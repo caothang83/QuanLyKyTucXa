@@ -60,6 +60,12 @@ internal static class Program
         // ==================== VÙNG ĐĂNG KÝ SERVICE CỦA TV1 ====================
         // TV1 đăng ký Repositories, Services (Auth, Room, Student, Contract, Violation),
         // IContractQueryService và các Form (frm000, frm010..frm012, frm020..frm021, frm030) tại đây.
+        services.AddSingleton<PasswordHasher>();
+        services.AddSingleton<AuthorizationGuard>();
+        services.AddScoped<INguoiDungRepository, NguoiDungRepository>();
+        services.AddScoped<AuthService>();
+        services.AddTransient<frm000_dang_nhap>();
+        services.AddTransient<frm010_dm_nguoi_dung>();
         // ======================================================================
 
         // ==================== VÙNG ĐĂNG KÝ SERVICE CỦA TV2 ====================
