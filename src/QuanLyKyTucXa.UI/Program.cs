@@ -75,7 +75,7 @@ internal static class Program
         services.AddScoped<RoomManagementService>();
         services.AddScoped<StudentService>();
         services.AddScoped<ContractService>();
-        services.AddScoped<IContractQueryService>(sp => sp.GetRequiredService<ContractService>());
+        services.AddScoped<IContractQueryService, ContractQueryService>();
         services.AddScoped<ViolationService>();
         services.AddTransient<frm000_dang_nhap>();
         services.AddTransient<frm010_dm_nguoi_dung>();
