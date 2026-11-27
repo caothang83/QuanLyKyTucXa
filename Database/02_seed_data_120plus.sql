@@ -193,3 +193,167 @@ GO
 --   2.4. CHI_TIET_HOA_DON (tham chiếu HOA_DON.Id, DICH_VU.Id)
 --   2.5. PHIEU_THU        (tham chiếu HOA_DON.Id, NGUOI_DUNG.Id 4..5)
 -- ============================================================================
+
+
+-- 2.1. DICH_VU (6 bản ghi)
+SET IDENTITY_INSERT DICH_VU ON;
+INSERT INTO DICH_VU (Id, MaDichVu, TenDichVu, DonViTinh, DonGia, LaDichVuBatBuoc, DangApDung) VALUES
+(1, N'DV-DIEN', N'Điện sinh hoạt',         N'kWh',   3500.00, 0, 1),
+(2, N'DV-NUOC', N'Nước sinh hoạt',         N'm3',   15000.00, 0, 1),
+(3, N'DV-WIFI', N'Internet Wi-Fi tốc độ cao', N'Tháng', 80000.00, 1, 1),
+(4, N'DV-RAC',  N'Vệ sinh & thu gom rác',  N'Tháng', 30000.00, 1, 1),
+(5, N'DV-XE',   N'Gửi xe máy tháng',       N'Tháng', 70000.00, 0, 1),
+(6, N'DV-GIAT', N'Dịch vụ giặt sấy chung', N'Tháng', 50000.00, 0, 1);
+SET IDENTITY_INSERT DICH_VU OFF;
+GO
+
+-- 2.2. CHI_SO_DIEN_NUOC (18 bản ghi: 6 phòng đang ở x 3 tháng liên tiếp)
+DECLARE @M2 DATE = DATEADD(MONTH, -2, CAST(GETDATE() AS DATE));
+DECLARE @M1 DATE = DATEADD(MONTH, -1, CAST(GETDATE() AS DATE));
+DECLARE @M0 DATE = CAST(GETDATE() AS DATE);
+
+SET IDENTITY_INSERT CHI_SO_DIEN_NUOC ON;
+INSERT INTO CHI_SO_DIEN_NUOC (Id, PhongId, Thang, Nam, ChiSoDienCu, ChiSoDienMoi, ChiSoNuocCu, ChiSoNuocMoi, NgayChot, NguoiChotId, DaLapHoaDon) VALUES
+-- Kỳ tháng -2 (Đã lập hóa đơn)
+( 1,  1, MONTH(@M2), YEAR(@M2), 1000, 1060, 100, 108, DATEADD(DAY, -60, SYSDATETIME()), 4, 1),
+( 2,  2, MONTH(@M2), YEAR(@M2),  800,  850,  80,  87, DATEADD(DAY, -60, SYSDATETIME()), 4, 1),
+( 3,  3, MONTH(@M2), YEAR(@M2),  650,  705,  70,  76, DATEADD(DAY, -60, SYSDATETIME()), 4, 1),
+( 4,  6, MONTH(@M2), YEAR(@M2),  920,  975,  90,  96, DATEADD(DAY, -60, SYSDATETIME()), 5, 1),
+( 5,  7, MONTH(@M2), YEAR(@M2),  710,  755,  60,  66, DATEADD(DAY, -60, SYSDATETIME()), 5, 1),
+( 6, 11, MONTH(@M2), YEAR(@M2),  500,  560,  40,  46, DATEADD(DAY, -60, SYSDATETIME()), 5, 1),
+-- Kỳ tháng -1 (Đã lập hóa đơn)
+( 7,  1, MONTH(@M1), YEAR(@M1), 1060, 1125, 108, 117, DATEADD(DAY, -30, SYSDATETIME()), 4, 1),
+( 8,  2, MONTH(@M1), YEAR(@M1),  850,  905,  87,  95, DATEADD(DAY, -30, SYSDATETIME()), 4, 1),
+( 9,  3, MONTH(@M1), YEAR(@M1),  705,  755,  76,  83, DATEADD(DAY, -30, SYSDATETIME()), 4, 1),
+(10,  6, MONTH(@M1), YEAR(@M1),  975, 1030,  96, 104, DATEADD(DAY, -30, SYSDATETIME()), 5, 1),
+(11,  7, MONTH(@M1), YEAR(@M1),  755,  800,  66,  72, DATEADD(DAY, -30, SYSDATETIME()), 5, 1),
+(12, 11, MONTH(@M1), YEAR(@M1),  560,  620,  46,  53, DATEADD(DAY, -30, SYSDATETIME()), 5, 1),
+-- Kỳ tháng hiện tại (một số đã lập HĐ, một số chưa lập HĐ để test frm022 & frm023)
+(13,  1, MONTH(@M0), YEAR(@M0), 1125, 1190, 117, 125, DATEADD(DAY, -2, SYSDATETIME()), 4, 0),
+(14,  2, MONTH(@M0), YEAR(@M0),  905,  960,  95, 102, DATEADD(DAY, -2, SYSDATETIME()), 4, 0),
+(15,  3, MONTH(@M0), YEAR(@M0),  755,  810,  83,  90, DATEADD(DAY, -2, SYSDATETIME()), 4, 0),
+(16,  6, MONTH(@M0), YEAR(@M0), 1030, 1085, 104, 111, DATEADD(DAY, -2, SYSDATETIME()), 5, 0),
+(17,  7, MONTH(@M0), YEAR(@M0),  800,  850,  72,  78, DATEADD(DAY, -2, SYSDATETIME()), 5, 1),
+(18, 11, MONTH(@M0), YEAR(@M0),  620,  680,  53,  60, DATEADD(DAY, -2, SYSDATETIME()), 5, 1);
+SET IDENTITY_INSERT CHI_SO_DIEN_NUOC OFF;
+GO
+
+-- 2.3. HOA_DON (14 bản ghi - đủ cả 5 trạng thái: 3=DaThanhToan, 2=ThanhToanMotPhan, 4=QuaHan, 1=ChuaThanhToan, 5=DaHuy)
+DECLARE @NowHd   DATETIME2 = SYSDATETIME();
+DECLARE @TodayHd DATE      = CAST(GETDATE() AS DATE);
+DECLARE @P2      DATE      = DATEADD(MONTH, -2, @TodayHd);
+DECLARE @P1      DATE      = DATEADD(MONTH, -1, @TodayHd);
+
+SET IDENTITY_INSERT HOA_DON ON;
+INSERT INTO HOA_DON (Id, MaHoaDon, HopDongId, PhongId, SinhVienId, Thang, Nam, NgayLap, HanThanhToan, NguoiLapId, TrangThai, GhiChu) VALUES
+-- 6 Hóa đơn đã thanh toán đủ (TrangThai = 3)
+( 1, N'HD-SEED-001',  1,  1,  1, MONTH(@P2), YEAR(@P2), DATEADD(DAY, -58, @NowHd), DATEADD(DAY, -48, @TodayHd), 4, 3, N'Hóa đơn kỳ tháng trước nữa - đã thu đủ'),
+( 2, N'HD-SEED-002',  2,  1,  2, MONTH(@P2), YEAR(@P2), DATEADD(DAY, -58, @NowHd), DATEADD(DAY, -48, @TodayHd), 4, 3, N'Áp dụng miễn giảm sinh viên diện chính sách'),
+( 3, N'HD-SEED-003',  3,  2,  3, MONTH(@P2), YEAR(@P2), DATEADD(DAY, -57, @NowHd), DATEADD(DAY, -47, @TodayHd), 4, 3, N'Hóa đơn tiêu chuẩn khu Nam'),
+( 4, N'HD-SEED-004',  8,  6, 13, MONTH(@P2), YEAR(@P2), DATEADD(DAY, -57, @NowHd), DATEADD(DAY, -47, @TodayHd), 5, 3, N'Hóa đơn phòng VIP khu Nữ'),
+( 5, N'HD-SEED-005',  1,  1,  1, MONTH(@P1), YEAR(@P1), DATEADD(DAY, -28, @NowHd), DATEADD(DAY, -18, @TodayHd), 4, 3, N'Gồm phí phạt vi phạm về muộn #1'),
+( 6, N'HD-SEED-006', 10,  7, 15, MONTH(@P1), YEAR(@P1), DATEADD(DAY, -28, @NowHd), DATEADD(DAY, -18, @TodayHd), 5, 3, N'Đã thanh toán chuyển khoản đầy đủ'),
+-- 3 Hóa đơn thanh toán một phần (TrangThai = 2)
+( 7, N'HD-SEED-007',  3,  2,  3, MONTH(@P1), YEAR(@P1), DATEADD(DAY, -26, @NowHd), DATEADD(DAY,  -5, @TodayHd), 4, 2, N'Đã thu đợt 1, còn nợ kèm phí phạt VP #2'),
+( 8, N'HD-SEED-008',  5,  3,  5, MONTH(@P1), YEAR(@P1), DATEADD(DAY, -25, @NowHd), DATEADD(DAY,  -3, @TodayHd), 4, 2, N'Đã thu một phần, gồm phí phạt VP #3'),
+( 9, N'HD-SEED-009', 13, 11,  8, MONTH(@TodayHd), YEAR(@TodayHd), DATEADD(DAY, -5, @NowHd), DATEADD(DAY, 10, @TodayHd), 5, 2, N'Đã thu 2 đợt, còn dư nợ nhỏ'),
+-- 3 Hóa đơn quá hạn chưa thu (TrangThai = 4, HanThanhToan < @TodayHd)
+(10, N'HD-SEED-010',  4,  2,  4, MONTH(@P1), YEAR(@P1), DATEADD(DAY, -25, @NowHd), DATEADD(DAY, -15, @TodayHd), 4, 4, N'Quá hạn thanh toán 15 ngày - diện chính sách'),
+(11, N'HD-SEED-011',  6,  3,  6, MONTH(@P1), YEAR(@P1), DATEADD(DAY, -22, @NowHd), DATEADD(DAY, -12, @TodayHd), 4, 4, N'Quá hạn thanh toán kèm phí phạt VP #4'),
+(12, N'HD-SEED-012',  9,  6, 14, MONTH(@P1), YEAR(@P1), DATEADD(DAY, -18, @NowHd), DATEADD(DAY,  -8, @TodayHd), 5, 4, N'Quá hạn thanh toán 8 ngày khu Nữ'),
+-- 1 Hóa đơn chưa thanh toán trong hạn (TrangThai = 1)
+(13, N'HD-SEED-013', 11,  7, 16, MONTH(@TodayHd), YEAR(@TodayHd), DATEADD(DAY, -2, @NowHd), DATEADD(DAY, 12, @TodayHd), 5, 1, N'Hóa đơn kỳ hiện tại chờ thanh toán'),
+-- 1 Hóa đơn đã hủy (TrangThai = 5)
+(14, N'HD-SEED-014', 14, 12, 18, MONTH(@TodayHd), YEAR(@TodayHd), DATEADD(DAY, -3, @NowHd), DATEADD(DAY, 10, @TodayHd), 5, 5, N'Hủy do lập nhầm kỳ, chưa phát sinh phiếu thu');
+SET IDENTITY_INSERT HOA_DON OFF;
+GO
+
+-- 2.4. CHI_TIET_HOA_DON (38 bản ghi)
+SET IDENTITY_INSERT CHI_TIET_HOA_DON ON;
+INSERT INTO CHI_TIET_HOA_DON (Id, HoaDonId, DichVuId, LoaiKhoanThu, MoTa, SoLuong, DonGia) VALUES
+-- HĐ 1 = 2,240,000
+( 1,  1, NULL, N'TienPhong', N'Tiền phòng VIP tháng -2',          1.00, 1800000.00),
+( 2,  1,    1, N'TienDien',  N'Tiền điện tiêu thụ (60 kWh)',      1.00,  210000.00),
+( 3,  1,    2, N'TienNuoc',  N'Tiền nước tiêu thụ (8 m3)',        1.00,  120000.00),
+( 4,  1,    3, N'DichVu',    N'Internet Wi-Fi tốc độ cao',        1.00,   80000.00),
+( 5,  1,    4, N'DichVu',    N'Vệ sinh & thu gom rác',            1.00,   30000.00),
+-- HĐ 2 = 1,604,000 (chính sách)
+( 6,  2, NULL, N'TienPhong', N'Tiền phòng VIP (Giảm 30% CS)',     1.00, 1260000.00),
+( 7,  2,    1, N'TienDien',  N'Tiền điện (Giảm 20% CS)',          1.00,  168000.00),
+( 8,  2,    2, N'TienNuoc',  N'Tiền nước (Giảm 20% CS)',          1.00,   96000.00),
+( 9,  2,    3, N'DichVu',    N'Internet Wi-Fi tốc độ cao',        1.00,   80000.00),
+-- HĐ 3 = 1,560,000
+(10,  3, NULL, N'TienPhong', N'Tiền phòng tiêu chuẩn tháng -2',   1.00, 1200000.00),
+(11,  3,    1, N'TienDien',  N'Tiền điện tiêu thụ (50 kWh)',      1.00,  175000.00),
+(12,  3,    2, N'TienNuoc',  N'Tiền nước tiêu thụ (7 m3)',        1.00,  105000.00),
+(13,  3,    3, N'DichVu',    N'Internet Wi-Fi tốc độ cao',        1.00,   80000.00),
+-- HĐ 4 = 2,162,500
+(14,  4, NULL, N'TienPhong', N'Tiền phòng VIP khu Nữ',            1.00, 1800000.00),
+(15,  4,    1, N'TienDien',  N'Tiền điện tiêu thụ (55 kWh)',      1.00,  192500.00),
+(16,  4,    2, N'TienNuoc',  N'Tiền nước tiêu thụ (6 m3)',        1.00,   90000.00),
+(17,  4,    3, N'DichVu',    N'Internet Wi-Fi tốc độ cao',        1.00,   80000.00),
+-- HĐ 5 = 2,292,500 (gồm phạt VP#1)
+(18,  5, NULL, N'TienPhong', N'Tiền phòng VIP tháng -1',          1.00, 1800000.00),
+(19,  5,    1, N'TienDien',  N'Tiền điện tiêu thụ (65 kWh)',      1.00,  227500.00),
+(20,  5,    2, N'TienNuoc',  N'Tiền nước tiêu thụ (9 m3)',        1.00,  135000.00),
+(21,  5,    3, N'DichVu',    N'Internet Wi-Fi tốc độ cao',        1.00,   80000.00),
+(22,  5, NULL, N'PhiPhat',   N'Phạt vi phạm về muộn (VP #1)',     1.00,   50000.00),
+-- HĐ 6 = 1,447,500
+(23,  6, NULL, N'TienPhong', N'Tiền phòng tiêu chuẩn khu Nữ',     1.00, 1200000.00),
+(24,  6,    1, N'TienDien',  N'Tiền điện tiêu thụ (45 kWh)',      1.00,  157500.00),
+(25,  6,    2, N'TienNuoc',  N'Tiền nước tiêu thụ (6 m3)',        1.00,   90000.00),
+-- HĐ 7 = 1,592,500 (gồm phạt VP#2)
+(26,  7, NULL, N'TienPhong', N'Tiền phòng tiêu chuẩn tháng -1',   1.00, 1200000.00),
+(27,  7,    1, N'TienDien',  N'Tiền điện tiêu thụ (55 kWh)',      1.00,  192500.00),
+(28,  7, NULL, N'PhiPhat',   N'Phạt nấu ăn trong phòng (VP #2)',  1.00,  200000.00),
+-- HĐ 8 = 1,475,000 (gồm phạt VP#3)
+(29,  8, NULL, N'TienPhong', N'Tiền phòng tiêu chuẩn tháng -1',   1.00, 1200000.00),
+(30,  8,    1, N'TienDien',  N'Tiền điện tiêu thụ (50 kWh)',      1.00,  175000.00),
+(31,  8, NULL, N'PhiPhat',   N'Phạt gây mất trật tự (VP #3)',     1.00,  100000.00),
+-- HĐ 9 = 2,090,000
+(32,  9, NULL, N'TienPhong', N'Tiền phòng VIP khu C1',            1.00, 1800000.00),
+(33,  9,    1, N'TienDien',  N'Tiền điện tiêu thụ (60 kWh)',      1.00,  210000.00),
+(34,  9,    3, N'DichVu',    N'Internet Wi-Fi tốc độ cao',        1.00,   80000.00),
+-- HĐ 10 = 980,000 (quá hạn)
+(35, 10, NULL, N'TienPhong', N'Tiền phòng tiêu chuẩn (Giảm 30%)', 1.00,  840000.00),
+(36, 10,    1, N'TienDien',  N'Tiền điện diện chính sách',        1.00,  140000.00),
+-- HĐ 11 = 1,550,000 (quá hạn, gồm phạt VP#4)
+(37, 11, NULL, N'TienPhong', N'Tiền phòng tiêu chuẩn tháng -1',   1.00, 1200000.00),
+(38, 11, NULL, N'PhiPhat',   N'Phạt làm hỏng tài sản (VP #4)',    1.00,  350000.00);
+SET IDENTITY_INSERT CHI_TIET_HOA_DON OFF;
+GO
+
+-- Bổ sung chi tiết cho HĐ 12, 13, 14 (6 bản ghi)
+INSERT INTO CHI_TIET_HOA_DON (HoaDonId, DichVuId, LoaiKhoanThu, MoTa, SoLuong, DonGia) VALUES
+(12, NULL, N'TienPhong', N'Tiền phòng VIP (Giảm 30% CS)',       1.00, 1260000.00),
+(12,    2, N'TienNuoc',  N'Tiền nước sinh hoạt',                1.00,  120000.00),
+(13, NULL, N'TienPhong', N'Tiền phòng tiêu chuẩn kỳ hiện tại',  1.00, 1200000.00),
+(13,    1, N'TienDien',  N'Tiền điện tiêu thụ (50 kWh)',        1.00,  175000.00),
+(13,    2, N'TienNuoc',  N'Tiền nước tiêu thụ (6 m3)',          1.00,   90000.00),
+(14, NULL, N'TienPhong', N'Tiền phòng tiêu chuẩn (HĐ đã hủy)',  1.00, 1200000.00);
+GO
+
+-- Cập nhật liên kết HoaDonId cho 4 vi phạm đã chuyển sang hóa đơn
+UPDATE VI_PHAM_KY_LUAT SET DaChuyenHoaDon = 1, HoaDonId =  5 WHERE Id = 1;
+UPDATE VI_PHAM_KY_LUAT SET DaChuyenHoaDon = 1, HoaDonId =  7 WHERE Id = 2;
+UPDATE VI_PHAM_KY_LUAT SET DaChuyenHoaDon = 1, HoaDonId =  8 WHERE Id = 3;
+UPDATE VI_PHAM_KY_LUAT SET DaChuyenHoaDon = 1, HoaDonId = 11 WHERE Id = 4;
+GO
+
+-- 2.5. PHIEU_THU (10 bản ghi - khớp chính xác tổng thu của HĐ 1..9)
+DECLARE @NowPt DATETIME2 = SYSDATETIME();
+
+SET IDENTITY_INSERT PHIEU_THU ON;
+INSERT INTO PHIEU_THU (Id, MaPhieuThu, HoaDonId, NguoiThuId, NgayThu, SoTienThu, PhuongThucThanhToan, GhiChu) VALUES
+( 1, N'PT-SEED-001', 1, 4, DATEADD(DAY, -55, @NowPt), 2240000.00, N'ChuyenKhoan', N'Thanh toán đủ HĐ-SEED-001'),
+( 2, N'PT-SEED-002', 2, 4, DATEADD(DAY, -54, @NowPt), 1604000.00, N'TienMat',     N'Thanh toán đủ HĐ-SEED-002'),
+( 3, N'PT-SEED-003', 3, 4, DATEADD(DAY, -53, @NowPt), 1560000.00, N'ChuyenKhoan', N'Thanh toán đủ HĐ-SEED-003'),
+( 4, N'PT-SEED-004', 4, 5, DATEADD(DAY, -52, @NowPt), 2162500.00, N'ChuyenKhoan', N'Thanh toán đủ HĐ-SEED-004'),
+( 5, N'PT-SEED-005', 5, 4, DATEADD(DAY, -24, @NowPt), 2292500.00, N'ChuyenKhoan', N'Thanh toán đủ HĐ-SEED-005'),
+( 6, N'PT-SEED-006', 6, 5, DATEADD(DAY, -23, @NowPt), 1447500.00, N'ChuyenKhoan', N'Thanh toán đủ HĐ-SEED-006'),
+( 7, N'PT-SEED-007', 7, 4, DATEADD(DAY, -20, @NowPt),  800000.00, N'TienMat',     N'Thu đợt 1 HĐ-SEED-007'),
+( 8, N'PT-SEED-008', 8, 4, DATEADD(DAY, -19, @NowPt),  700000.00, N'TienMat',     N'Thu đợt 1 HĐ-SEED-008'),
+( 9, N'PT-SEED-009', 9, 5, DATEADD(DAY,  -3, @NowPt), 1000000.00, N'ChuyenKhoan', N'Thu đợt 1 HĐ-SEED-009'),
+(10, N'PT-SEED-010', 9, 5, DATEADD(DAY,  -1, @NowPt),  500000.00, N'TienMat',     N'Thu đợt 2 HĐ-SEED-009');
+SET IDENTITY_INSERT PHIEU_THU OFF;
+GO

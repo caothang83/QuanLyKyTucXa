@@ -188,10 +188,20 @@ public class BillingFinanceTV2Tests
                 hoaDonRepo, phieuThuRepo, chiSoRepo, dichVuRepo, uow,
                 new StandardTieredPricingStrategy(), new PolicyDiscountPricingStrategy());
 
-            // 1. Chốt chỉ số điện nước (50 kWh x 3,000 = 150,000; 10 m3 x 10,000 = 100,000)
+            // 1. Chốt chỉ số điện nước (50 kWh, 10 m3)
             var chiSo = utilityService.RecordReading(ids.PhongId, 6, 2026, 100, 150, 20, 30, ids.NguoiDungId);
 
-            // 2. Lập hóa đơn tổng hợp (1,000,000 tiền phòng + 150,000 điện + 100,000 nước = 1,250,000)
+            // Tính tổng kỳ vọng theo đơn giá điện/nước đang áp dụng thực tế trong DB (độc lập với seed data)
+            var activeServices = dichVuRepo.GetAll(onlyActive: true);
+            var donGiaDien = activeServices.First(s =>
+                s.MaDichVu.Contains("DIEN", StringComparison.OrdinalIgnoreCase)
+                || s.TenDichVu.Contains("Điện", StringComparison.OrdinalIgnoreCase)).DonGia;
+            var donGiaNuoc = activeServices.First(s =>
+                s.MaDichVu.Contains("NUOC", StringComparison.OrdinalIgnoreCase)
+                || s.TenDichVu.Contains("Nước", StringComparison.OrdinalIgnoreCase)).DonGia;
+            var expectedTotal = 1_000_000m + (50 * donGiaDien) + (10 * donGiaNuoc);
+
+            // 2. Lập hóa đơn tổng hợp
             var hoaDon = billingService.CreateInvoice(new InvoiceCreateDto
             {
                 HopDongId = ids.HopDongId,
@@ -210,16 +220,17 @@ public class BillingFinanceTV2Tests
             var chiSoReloaded = chiSoRepo.GetById(chiSo.Id);
             Assert.NotNull(chiSoReloaded);
             Assert.True(chiSoReloaded!.DaLapHoaDon);
-            Assert.Equal(1_250_000m, hoaDon.TongTien);
+            Assert.Equal(expectedTotal, hoaDon.TongTien);
 
             // 3. Thu tiền đợt 1 (500,000) -> ThanhToanMotPhan
+            var remainingAfterPay1 = expectedTotal - 500_000m;
             billingService.RecordPayment(hoaDon.Id, 500_000m, "TienMat", ids.NguoiDungId, "Đợt 1");
             var hdAfterPay1 = hoaDonRepo.GetById(hoaDon.Id)!;
             Assert.Equal(TrangThaiHoaDon.ThanhToanMotPhan, hdAfterPay1.TrangThai);
-            Assert.Equal(750_000m, hdAfterPay1.ConNo);
+            Assert.Equal(remainingAfterPay1, hdAfterPay1.ConNo);
 
-            // 4. Thu tiền đợt 2 (750,000) -> DaThanhToan
-            billingService.RecordPayment(hoaDon.Id, 750_000m, "ChuyenKhoan", ids.NguoiDungId, "Đợt 2");
+            // 4. Thu tiền đợt 2 (phần còn lại) -> DaThanhToan
+            billingService.RecordPayment(hoaDon.Id, remainingAfterPay1, "ChuyenKhoan", ids.NguoiDungId, "Đợt 2");
             var hdAfterPay2 = hoaDonRepo.GetById(hoaDon.Id)!;
             Assert.Equal(TrangThaiHoaDon.DaThanhToan, hdAfterPay2.TrangThai);
             Assert.Equal(0m, hdAfterPay2.ConNo);
