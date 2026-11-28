@@ -103,17 +103,18 @@ public class frm031_bc_doanh_thu_cong_no : Form
 
         _dgvRevenue = CreateGrid();
         _dgvRevenue.Columns.AddRange(
-            new DataGridViewTextBoxColumn { Name = "Ky", HeaderText = "Kỳ", DataPropertyName = "Ky", FillWeight = 12 },
-            new DataGridViewTextBoxColumn { Name = "SoHoaDon", HeaderText = "Số hóa đơn", DataPropertyName = "SoHoaDon", FillWeight = 12 },
-            CreateMoneyCol("TongPhatSinh", "Tổng phát sinh (VNĐ)", "TongPhatSinh", 22),
-            CreateMoneyCol("TongDaThu", "Thực thu (VNĐ)", "TongDaThu", 22),
-            CreateMoneyCol("TongConNo", "Còn nợ (VNĐ)", "TongConNo", 20),
+            new DataGridViewTextBoxColumn { Name = "Ky", HeaderText = "Kỳ", DataPropertyName = "Ky", FillWeight = 12, MinimumWidth = 75 },
+            new DataGridViewTextBoxColumn { Name = "SoHoaDon", HeaderText = "Số hóa đơn", DataPropertyName = "SoHoaDon", FillWeight = 12, MinimumWidth = 85 },
+            CreateMoneyCol("TongPhatSinh", "Tổng phát sinh (VNĐ)", "TongPhatSinh", 22, 130),
+            CreateMoneyCol("TongDaThu", "Thực thu (VNĐ)", "TongDaThu", 22, 120),
+            CreateMoneyCol("TongConNo", "Còn nợ (VNĐ)", "TongConNo", 20, 115),
             new DataGridViewTextBoxColumn
             {
                 Name = "TyLeThu",
                 HeaderText = "Tỷ lệ thu (%)",
                 DataPropertyName = "TyLeThu",
                 FillWeight = 12,
+                MinimumWidth = 95,
                 DefaultCellStyle = new DataGridViewCellStyle { Format = "0.0", Alignment = DataGridViewContentAlignment.MiddleRight }
             }
         );
@@ -152,24 +153,24 @@ public class frm031_bc_doanh_thu_cong_no : Form
 
         topBar.Controls.AddRange(new Control[] { _chkOnlyOverdue, btnLoad, btnExcel, btnPdf, _lblDebtSummary });
 
-        _dgvDebt = CreateGrid();
+        _dgvDebt = CreateGrid(DataGridViewAutoSizeColumnsMode.DisplayedCells);
         _dgvDebt.Columns.AddRange(
-            new DataGridViewTextBoxColumn { Name = "MaHoaDon", HeaderText = "Mã hóa đơn", DataPropertyName = "MaHoaDon", FillWeight = 18 },
-            new DataGridViewTextBoxColumn { Name = "KyHoaDon", HeaderText = "Kỳ", DataPropertyName = "KyHoaDon", FillWeight = 9 },
-            new DataGridViewTextBoxColumn { Name = "PhongId", HeaderText = "Phòng", DataPropertyName = "PhongId", FillWeight = 8 },
-            new DataGridViewTextBoxColumn { Name = "SinhVienId", HeaderText = "SV ID", DataPropertyName = "SinhVienId", FillWeight = 8 },
-            CreateMoneyCol("TongTien", "Tổng tiền", "TongTien", 13),
-            CreateMoneyCol("DaThanhToan", "Đã thu", "DaThanhToan", 12),
-            CreateMoneyCol("ConNo", "Còn nợ", "ConNo", 13),
+            new DataGridViewTextBoxColumn { Name = "MaHoaDon", HeaderText = "Mã hóa đơn", DataPropertyName = "MaHoaDon", MinimumWidth = 130 },
+            new DataGridViewTextBoxColumn { Name = "KyHoaDon", HeaderText = "Kỳ", DataPropertyName = "KyHoaDon", MinimumWidth = 75 },
+            new DataGridViewTextBoxColumn { Name = "PhongId", HeaderText = "Phòng", DataPropertyName = "PhongId", MinimumWidth = 65 },
+            new DataGridViewTextBoxColumn { Name = "SinhVienId", HeaderText = "SV ID", DataPropertyName = "SinhVienId", MinimumWidth = 65 },
+            CreateMoneyCol("TongTien", "Tổng tiền", "TongTien", 13, 110),
+            CreateMoneyCol("DaThanhToan", "Đã thu", "DaThanhToan", 12, 105),
+            CreateMoneyCol("ConNo", "Còn nợ", "ConNo", 13, 110),
             new DataGridViewTextBoxColumn
             {
                 Name = "HanThanhToan",
                 HeaderText = "Hạn TT",
                 DataPropertyName = "HanThanhToan",
-                FillWeight = 11,
+                MinimumWidth = 95,
                 DefaultCellStyle = new DataGridViewCellStyle { Format = "dd/MM/yyyy" }
             },
-            new DataGridViewTextBoxColumn { Name = "SoNgayQuaHan", HeaderText = "Quá hạn (ngày)", DataPropertyName = "SoNgayQuaHan", FillWeight = 11 }
+            new DataGridViewTextBoxColumn { Name = "SoNgayQuaHan", HeaderText = "Quá hạn (ngày)", DataPropertyName = "SoNgayQuaHan", MinimumWidth = 110 }
         );
         _dgvDebt.RowPrePaint += (_, e) =>
         {
@@ -328,9 +329,10 @@ public class frm031_bc_doanh_thu_cong_no : Form
         }
     }
 
-    private static DataGridView CreateGrid()
+    private static DataGridView CreateGrid(
+        DataGridViewAutoSizeColumnsMode autoSizeMode = DataGridViewAutoSizeColumnsMode.Fill)
     {
-        return new DataGridView
+        var grid = new DataGridView
         {
             Dock = DockStyle.Fill,
             BackgroundColor = Color.White,
@@ -342,11 +344,20 @@ public class frm031_bc_doanh_thu_cong_no : Form
             SelectionMode = DataGridViewSelectionMode.FullRowSelect,
             MultiSelect = false,
             RowHeadersVisible = false,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+            ScrollBars = ScrollBars.Both,
+            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
+            AutoSizeColumnsMode = autoSizeMode
         };
+        grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
+        return grid;
     }
 
-    private static DataGridViewTextBoxColumn CreateMoneyCol(string name, string header, string prop, float weight)
+    private static DataGridViewTextBoxColumn CreateMoneyCol(
+        string name,
+        string header,
+        string prop,
+        float weight,
+        int minWidth = 105)
     {
         return new DataGridViewTextBoxColumn
         {
@@ -354,6 +365,7 @@ public class frm031_bc_doanh_thu_cong_no : Form
             HeaderText = header,
             DataPropertyName = prop,
             FillWeight = weight,
+            MinimumWidth = minWidth,
             DefaultCellStyle = new DataGridViewCellStyle { Format = "#,##0", Alignment = DataGridViewContentAlignment.MiddleRight }
         };
     }

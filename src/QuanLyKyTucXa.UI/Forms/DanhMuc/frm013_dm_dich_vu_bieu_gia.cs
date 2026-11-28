@@ -149,24 +149,28 @@ public class frm013_dm_dich_vu_bieu_gia : Form
             SelectionMode = DataGridViewSelectionMode.FullRowSelect,
             MultiSelect = false,
             RowHeadersVisible = false,
+            ScrollBars = ScrollBars.Both,
+            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
             AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
         };
+        _dgvDichVu.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
 
         _dgvDichVu.Columns.AddRange(
-            new DataGridViewTextBoxColumn { Name = "Id", HeaderText = "ID", DataPropertyName = "Id", FillWeight = 8 },
-            new DataGridViewTextBoxColumn { Name = "MaDichVu", HeaderText = "Mã dịch vụ", DataPropertyName = "MaDichVu", FillWeight = 16 },
-            new DataGridViewTextBoxColumn { Name = "TenDichVu", HeaderText = "Tên dịch vụ", DataPropertyName = "TenDichVu", FillWeight = 32 },
-            new DataGridViewTextBoxColumn { Name = "DonViTinh", HeaderText = "Đơn vị tính", DataPropertyName = "DonViTinh", FillWeight = 14 },
+            new DataGridViewTextBoxColumn { Name = "Id", HeaderText = "ID", DataPropertyName = "Id", FillWeight = 8, MinimumWidth = 50 },
+            new DataGridViewTextBoxColumn { Name = "MaDichVu", HeaderText = "Mã dịch vụ", DataPropertyName = "MaDichVu", FillWeight = 16, MinimumWidth = 95 },
+            new DataGridViewTextBoxColumn { Name = "TenDichVu", HeaderText = "Tên dịch vụ", DataPropertyName = "TenDichVu", FillWeight = 32, MinimumWidth = 140 },
+            new DataGridViewTextBoxColumn { Name = "DonViTinh", HeaderText = "Đơn vị tính", DataPropertyName = "DonViTinh", FillWeight = 14, MinimumWidth = 90 },
             new DataGridViewTextBoxColumn
             {
                 Name = "DonGia",
                 HeaderText = "Đơn giá (VNĐ)",
                 DataPropertyName = "DonGia",
                 FillWeight = 16,
+                MinimumWidth = 110,
                 DefaultCellStyle = new DataGridViewCellStyle { Format = "#,##0", Alignment = DataGridViewContentAlignment.MiddleRight }
             },
-            new DataGridViewCheckBoxColumn { Name = "LaDichVuBatBuoc", HeaderText = "Bắt buộc", DataPropertyName = "LaDichVuBatBuoc", FillWeight = 10 },
-            new DataGridViewCheckBoxColumn { Name = "DangApDung", HeaderText = "Đang áp dụng", DataPropertyName = "DangApDung", FillWeight = 12 }
+            new DataGridViewCheckBoxColumn { Name = "LaDichVuBatBuoc", HeaderText = "Bắt buộc", DataPropertyName = "LaDichVuBatBuoc", FillWeight = 10, MinimumWidth = 80 },
+            new DataGridViewCheckBoxColumn { Name = "DangApDung", HeaderText = "Đang áp dụng", DataPropertyName = "DangApDung", FillWeight = 12, MinimumWidth = 95 }
         );
         _dgvDichVu.SelectionChanged += (_, _) => BindSelectedRow();
 
