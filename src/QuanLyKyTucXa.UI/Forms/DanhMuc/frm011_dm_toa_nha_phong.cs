@@ -232,6 +232,16 @@ public class frm011_dm_toa_nha_phong : Form
             b.MoTa
         }).ToList();
 
+        DatTieuDeCot(_dgvBuildings, new Dictionary<string, string>
+        {
+            ["Id"] = "ID",
+            ["MaToaNha"] = "Mã tòa",
+            ["TenToaNha"] = "Tên tòa nhà",
+            ["SoTang"] = "Số tầng",
+            ["GioiTinhQuyDinh"] = "Giới tính quy định",
+            ["MoTa"] = "Mô tả"
+        });
+
         if (_dgvBuildings.Rows.Count == 0)
         {
             _selectedBuildingId = null;
@@ -276,6 +286,19 @@ public class frm011_dm_toa_nha_phong : Form
             GiaThue = r.GiaThueThang.ToString("#,##0"),
             TrangThai = r.TrangThai.ToString()
         }).ToList();
+
+        DatTieuDeCot(_dgvRooms, new Dictionary<string, string>
+        {
+            ["Id"] = "ID",
+            ["MaPhong"] = "Mã phòng",
+            ["SoPhong"] = "Số phòng",
+            ["Tang"] = "Tầng",
+            ["SucChua"] = "Sức chứa",
+            ["SoNguoiDangO"] = "Đang ở",
+            ["SoChoTrong"] = "Còn trống",
+            ["GiaThue"] = "Giá thuê (VNĐ)",
+            ["TrangThai"] = "Trạng thái"
+        });
 
         CapNhatTongDong(rooms);
     }
@@ -452,19 +475,35 @@ public class frm011_dm_toa_nha_phong : Form
         }
     }
 
-    private static DataGridView CreateGrid() => new()
+    private static DataGridView CreateGrid()
     {
-        Dock = DockStyle.Fill,
-        BackgroundColor = Color.White,
-        BorderStyle = BorderStyle.FixedSingle,
-        ReadOnly = true,
-        AllowUserToAddRows = false,
-        AllowUserToDeleteRows = false,
-        MultiSelect = false,
-        SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-        AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-        RowHeadersVisible = false
-    };
+        var grid = new DataGridView
+        {
+            Dock = DockStyle.Fill,
+            BackgroundColor = Color.White,
+            BorderStyle = BorderStyle.FixedSingle,
+            ReadOnly = true,
+            AllowUserToAddRows = false,
+            AllowUserToDeleteRows = false,
+            MultiSelect = false,
+            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells,
+            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
+            ScrollBars = ScrollBars.Both,
+            RowHeadersVisible = false
+        };
+        grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
+        return grid;
+    }
+
+    private static void DatTieuDeCot(DataGridView grid, Dictionary<string, string> headers)
+    {
+        foreach (var (colName, text) in headers)
+        {
+            if (grid.Columns[colName] is DataGridViewColumn col)
+                col.HeaderText = text;
+        }
+    }
 
     private static TextBox AddInput(Panel parent, string labelText, int inputLeft, ref int y)
     {

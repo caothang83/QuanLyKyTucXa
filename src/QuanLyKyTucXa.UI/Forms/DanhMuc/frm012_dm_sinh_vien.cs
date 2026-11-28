@@ -54,7 +54,7 @@ public class frm012_dm_sinh_vien : Form
 
         pnlFilter.Controls.Add(new Label { Text = "Giới tính:", Location = new Point(432, 15), AutoSize = true });
         _cboFilterGioiTinh = new ComboBox { Location = new Point(496, 12), Width = 90, DropDownStyle = ComboBoxStyle.DropDownList };
-        _cboFilterGioiTinh.Items.AddRange(new object[] { "-- Tất cả --", "Nam", "Nu" });
+        _cboFilterGioiTinh.Items.AddRange(new object[] { "-- Tất cả --", "Nam", "Nữ" });
         _cboFilterGioiTinh.SelectedIndex = 0;
 
         pnlFilter.Controls.Add(new Label { Text = "Chính sách:", Location = new Point(596, 15), AutoSize = true });
@@ -112,7 +112,7 @@ public class frm012_dm_sinh_vien : Form
             Width = 138,
             DropDownStyle = ComboBoxStyle.DropDownList
         };
-        _cboGioiTinh.Items.AddRange(new object[] { "Nam", "Nu" });
+        _cboGioiTinh.Items.AddRange(new object[] { "Nam", "Nữ" });
         _cboGioiTinh.SelectedIndex = 0;
         pnlDetail.Controls.Add(_cboGioiTinh);
         y += 52;
@@ -155,9 +155,12 @@ public class frm012_dm_sinh_vien : Form
             AllowUserToDeleteRows = false,
             MultiSelect = false,
             SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells,
+            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
+            ScrollBars = ScrollBars.Both,
             RowHeadersVisible = false
         };
+        _dgvStudents.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
         _dgvStudents.SelectionChanged += (_, _) => HienThiDongDangChon();
 
         Controls.Add(_dgvStudents);
@@ -196,6 +199,33 @@ public class frm012_dm_sinh_vien : Form
 
         if (_dgvStudents.Columns["DienChinhSach"] is not null) _dgvStudents.Columns["DienChinhSach"].Visible = false;
         if (_dgvStudents.Columns["NgaySinhRaw"] is not null) _dgvStudents.Columns["NgaySinhRaw"].Visible = false;
+
+        DinhDangCotSinhVien();
+    }
+
+    private void DinhDangCotSinhVien()
+    {
+        var headers = new Dictionary<string, string>
+        {
+            ["Id"] = "ID",
+            ["MaSinhVien"] = "Mã SV",
+            ["HoTen"] = "Họ và tên",
+            ["NgaySinh"] = "Ngày sinh",
+            ["GioiTinh"] = "Giới tính",
+            ["Cccd"] = "CCCD",
+            ["SoDienThoai"] = "Điện thoại",
+            ["Email"] = "Email",
+            ["Khoa"] = "Khoa / Viện",
+            ["Lop"] = "Lớp",
+            ["QueQuan"] = "Quê quán",
+            ["ChinhSach"] = "Chính sách"
+        };
+
+        foreach (var (colName, headerText) in headers)
+        {
+            if (_dgvStudents.Columns[colName] is DataGridViewColumn col)
+                col.HeaderText = headerText;
+        }
     }
 
     private void HienThiDongDangChon()
@@ -208,7 +238,8 @@ public class frm012_dm_sinh_vien : Form
         _txtMaSv.ReadOnly = true;
         _txtHoTen.Text = Convert.ToString(_dgvStudents.CurrentRow.Cells["HoTen"].Value) ?? string.Empty;
         _dtpNgaySinh.Value = Convert.ToDateTime(_dgvStudents.CurrentRow.Cells["NgaySinhRaw"].Value);
-        _cboGioiTinh.SelectedItem = Convert.ToString(_dgvStudents.CurrentRow.Cells["GioiTinh"].Value) ?? "Nam";
+        var gt = Convert.ToString(_dgvStudents.CurrentRow.Cells["GioiTinh"].Value) ?? "Nam";
+        _cboGioiTinh.SelectedItem = gt.Equals("Nu", StringComparison.OrdinalIgnoreCase) ? "Nữ" : gt;
         _txtCccd.Text = Convert.ToString(_dgvStudents.CurrentRow.Cells["Cccd"].Value) ?? string.Empty;
         _txtSdt.Text = Convert.ToString(_dgvStudents.CurrentRow.Cells["SoDienThoai"].Value) ?? string.Empty;
         _txtEmail.Text = Convert.ToString(_dgvStudents.CurrentRow.Cells["Email"].Value) ?? string.Empty;

@@ -73,8 +73,16 @@ public class SinhVienRepository : ISinhVienRepository
 
         if (!string.IsNullOrWhiteSpace(gioiTinh))
         {
-            sql.Append(" AND GioiTinh = @GioiTinh");
-            cmd.Parameters.AddWithValue("@GioiTinh", gioiTinh.Trim());
+            var gt = gioiTinh.Trim();
+            if (gt.Equals("Nu", StringComparison.OrdinalIgnoreCase) || gt.Equals("Nữ", StringComparison.OrdinalIgnoreCase))
+            {
+                sql.Append(" AND GioiTinh IN (N'Nữ', N'Nu')");
+            }
+            else
+            {
+                sql.Append(" AND GioiTinh = @GioiTinh");
+                cmd.Parameters.AddWithValue("@GioiTinh", gt);
+            }
         }
 
         if (dienChinhSach.HasValue)

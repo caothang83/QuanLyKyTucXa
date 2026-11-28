@@ -161,9 +161,12 @@ public class frm010_dm_nguoi_dung : Form
             AllowUserToDeleteRows = false,
             MultiSelect = false,
             SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
+            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells,
+            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
+            ScrollBars = ScrollBars.Both,
             RowHeadersVisible = false
         };
+        _dgvUsers.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
         _dgvUsers.SelectionChanged += (_, _) => HienThiDongDangChon();
 
         Controls.Add(_dgvUsers);
@@ -220,6 +223,13 @@ public class frm010_dm_nguoi_dung : Form
 
             if (_dgvUsers.Columns["VaiTroId"] is not null) _dgvUsers.Columns["VaiTroId"].Visible = false;
             if (_dgvUsers.Columns["DangHoatDong"] is not null) _dgvUsers.Columns["DangHoatDong"].Visible = false;
+            if (_dgvUsers.Columns["Id"] is not null) _dgvUsers.Columns["Id"].HeaderText = "ID";
+            if (_dgvUsers.Columns["TenDangNhap"] is not null) _dgvUsers.Columns["TenDangNhap"].HeaderText = "Tên đăng nhập";
+            if (_dgvUsers.Columns["HoTen"] is not null) _dgvUsers.Columns["HoTen"].HeaderText = "Họ và tên";
+            if (_dgvUsers.Columns["VaiTro"] is not null) _dgvUsers.Columns["VaiTro"].HeaderText = "Vai trò";
+            if (_dgvUsers.Columns["Email"] is not null) _dgvUsers.Columns["Email"].HeaderText = "Email";
+            if (_dgvUsers.Columns["SoDienThoai"] is not null) _dgvUsers.Columns["SoDienThoai"].HeaderText = "Điện thoại";
+            if (_dgvUsers.Columns["TrangThai"] is not null) _dgvUsers.Columns["TrangThai"].HeaderText = "Trạng thái";
         }
         catch (DomainException ex)
         {

@@ -221,6 +221,15 @@ public class frm021_nv_vi_pham_su_co : Form
             NgayHetHan = c.NgayKetThuc.ToString("dd/MM/yyyy")
         }).ToList();
 
+        DatTieuDeCot(_dgvContracts, new Dictionary<string, string>
+        {
+            ["Id"] = "ID",
+            ["MaHopDong"] = "Mã hợp đồng",
+            ["SinhVien"] = "Sinh viên",
+            ["Phong"] = "Phòng",
+            ["NgayHetHan"] = "Ngày hết hạn"
+        });
+
         if (_dgvContracts.Rows.Count == 0)
         {
             _selectedContractId = null;
@@ -253,6 +262,16 @@ public class frm021_nv_vi_pham_su_co : Form
             ChuyenHoaDon = v.DaChuyenHoaDon ? "Đã chuyển" : "Chưa chuyển",
             v.MoTa
         }).ToList();
+
+        DatTieuDeCot(_dgvViolations, new Dictionary<string, string>
+        {
+            ["Id"] = "ID",
+            ["LoaiViPham"] = "Loại vi phạm",
+            ["NgayViPham"] = "Ngày vi phạm",
+            ["MucPhat"] = "Mức phạt (VNĐ)",
+            ["ChuyenHoaDon"] = "Chuyển hóa đơn",
+            ["MoTa"] = "Mô tả"
+        });
 
         var totalFine = violations.Sum(v => v.MucPhat);
         _lblSummary.Text = $"Tổng lượt vi phạm của hợp đồng: {violations.Count} | Tổng mức phạt: {totalFine:#,##0} đ";
@@ -299,19 +318,35 @@ public class frm021_nv_vi_pham_su_co : Form
         }
     }
 
-    private static DataGridView CreateGrid() => new()
+    private static DataGridView CreateGrid()
     {
-        Dock = DockStyle.Fill,
-        BackgroundColor = Color.White,
-        BorderStyle = BorderStyle.FixedSingle,
-        ReadOnly = true,
-        AllowUserToAddRows = false,
-        AllowUserToDeleteRows = false,
-        MultiSelect = false,
-        SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-        AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-        RowHeadersVisible = false
-    };
+        var grid = new DataGridView
+        {
+            Dock = DockStyle.Fill,
+            BackgroundColor = Color.White,
+            BorderStyle = BorderStyle.FixedSingle,
+            ReadOnly = true,
+            AllowUserToAddRows = false,
+            AllowUserToDeleteRows = false,
+            MultiSelect = false,
+            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells,
+            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
+            ScrollBars = ScrollBars.Both,
+            RowHeadersVisible = false
+        };
+        grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
+        return grid;
+    }
+
+    private static void DatTieuDeCot(DataGridView grid, Dictionary<string, string> headers)
+    {
+        foreach (var (colName, text) in headers)
+        {
+            if (grid.Columns[colName] is DataGridViewColumn col)
+                col.HeaderText = text;
+        }
+    }
 
     private static Button CreateButton(string text, Point location, int width, Color backColor)
     {
