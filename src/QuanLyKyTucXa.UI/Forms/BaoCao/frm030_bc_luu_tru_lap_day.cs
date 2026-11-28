@@ -155,6 +155,20 @@ public class frm030_bc_luu_tru_lap_day : Form
             TyLeLapDay = $"{x.TyLeLapDayPhanTram:0.00}%"
         }).ToList();
 
+        DatTieuDeCot(_dgvOccupancy, new Dictionary<string, string>
+        {
+            ["MaToaNha"] = "Mã tòa",
+            ["TenToaNha"] = "Tên tòa nhà",
+            ["TongPhong"] = "Tổng phòng",
+            ["PhongConTrong"] = "Còn trống",
+            ["PhongDaDay"] = "Đã đầy",
+            ["PhongBaoTri"] = "Bảo trì",
+            ["TongSucChua"] = "Tổng sức chứa",
+            ["SoNguoiDangO"] = "Đang ở",
+            ["SoChoTrong"] = "Chỗ trống",
+            ["TyLeLapDay"] = "Tỷ lệ lấp đầy"
+        });
+
         var totalBeds = _occupancyData.Sum(x => x.TongSucChua);
         var occupied = _occupancyData.Sum(x => x.SoNguoiDangO);
         var rate = totalBeds == 0 ? 0m : Math.Round((decimal)occupied * 100m / totalBeds, 2);
@@ -189,6 +203,18 @@ public class frm030_bc_luu_tru_lap_day : Form
                 SoNgayConLai = daysLeft
             };
         }).ToList();
+
+        DatTieuDeCot(_dgvExpiring, new Dictionary<string, string>
+        {
+            ["MaHopDong"] = "Mã hợp đồng",
+            ["MaSinhVien"] = "Mã SV",
+            ["HoTen"] = "Họ và tên",
+            ["SoDienThoai"] = "Điện thoại",
+            ["MaPhong"] = "Mã phòng",
+            ["NgayBatDau"] = "Ngày bắt đầu",
+            ["NgayKetThuc"] = "Ngày kết thúc",
+            ["SoNgayConLai"] = "Số ngày còn lại"
+        });
 
         _lblExpiringTotal.Text = _chkShowAllActive.Checked
             ? $"Tổng số sinh viên đang lưu trú (HĐ hiệu lực): {contracts.Count}"
@@ -270,19 +296,35 @@ public class frm030_bc_luu_tru_lap_day : Form
         MessageBox.Show($"Xuất báo cáo thành công:\n{sfd.FileName}", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
-    private static DataGridView CreateGrid() => new()
+    private static DataGridView CreateGrid()
     {
-        Dock = DockStyle.Fill,
-        BackgroundColor = Color.White,
-        BorderStyle = BorderStyle.FixedSingle,
-        ReadOnly = true,
-        AllowUserToAddRows = false,
-        AllowUserToDeleteRows = false,
-        MultiSelect = false,
-        SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-        AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-        RowHeadersVisible = false
-    };
+        var grid = new DataGridView
+        {
+            Dock = DockStyle.Fill,
+            BackgroundColor = Color.White,
+            BorderStyle = BorderStyle.FixedSingle,
+            ReadOnly = true,
+            AllowUserToAddRows = false,
+            AllowUserToDeleteRows = false,
+            MultiSelect = false,
+            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells,
+            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
+            ScrollBars = ScrollBars.Both,
+            RowHeadersVisible = false
+        };
+        grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
+        return grid;
+    }
+
+    private static void DatTieuDeCot(DataGridView grid, Dictionary<string, string> headers)
+    {
+        foreach (var (colName, text) in headers)
+        {
+            if (grid.Columns[colName] is DataGridViewColumn col)
+                col.HeaderText = text;
+        }
+    }
 
     private static Button CreateButton(string text, Point location, int width, Color backColor)
     {
