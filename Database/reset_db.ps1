@@ -34,14 +34,14 @@ if (-not (Test-Path $schemaFile) -or -not (Test-Path $seedFile)) {
 }
 
 Write-Host "=== [1/3] Dang tao lai Schema 3NF tren $ServerInstance ===" -ForegroundColor Cyan
-& $sqlcmd -S $ServerInstance -E -C -b -i $schemaFile
+& $sqlcmd -S $ServerInstance -E -C -b -f 65001 -i $schemaFile
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Loi khi chay 01_schema_3nf.sql (ExitCode=$LASTEXITCODE)."
     exit $LASTEXITCODE
 }
 
 Write-Host "=== [2/3] Dang nap Seed Data (>= 120 ban ghi) ===" -ForegroundColor Cyan
-& $sqlcmd -S $ServerInstance -E -C -b -i $seedFile
+& $sqlcmd -S $ServerInstance -E -C -b -f 65001 -i $seedFile
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Loi khi chay 02_seed_data_120plus.sql (ExitCode=$LASTEXITCODE)."
     exit $LASTEXITCODE
