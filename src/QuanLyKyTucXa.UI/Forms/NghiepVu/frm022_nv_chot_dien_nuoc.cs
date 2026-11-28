@@ -186,7 +186,7 @@ public class frm022_nv_chot_dien_nuoc : Form
             summaryPanel, _btnRecord, _btnUpdate, _btnReset
         });
 
-        // 3. Bảng Master danh sách bản ghi chốt trong kỳ (Fill)
+        // 3. Bảng Master danh sách bản ghi chốt trong kỳ (10 cột -> DisplayedCells + MinimumWidth + cuộn ngang)
         _dgvChiSo = new DataGridView
         {
             Dock = DockStyle.Fill,
@@ -199,27 +199,30 @@ public class frm022_nv_chot_dien_nuoc : Form
             SelectionMode = DataGridViewSelectionMode.FullRowSelect,
             MultiSelect = false,
             RowHeadersVisible = false,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+            ScrollBars = ScrollBars.Both,
+            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
+            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells
         };
+        _dgvChiSo.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
 
         _dgvChiSo.Columns.AddRange(
-            new DataGridViewTextBoxColumn { Name = "Id", HeaderText = "ID", DataPropertyName = "Id", FillWeight = 7 },
-            new DataGridViewTextBoxColumn { Name = "PhongId", HeaderText = "Phòng ID", DataPropertyName = "PhongId", FillWeight = 10 },
-            new DataGridViewTextBoxColumn { Name = "ChiSoDienCu", HeaderText = "Điện cũ", DataPropertyName = "ChiSoDienCu", FillWeight = 10 },
-            new DataGridViewTextBoxColumn { Name = "ChiSoDienMoi", HeaderText = "Điện mới", DataPropertyName = "ChiSoDienMoi", FillWeight = 10 },
-            new DataGridViewTextBoxColumn { Name = "SoDienTieuThu", HeaderText = "Điện TT (kWh)", DataPropertyName = "SoDienTieuThu", FillWeight = 12 },
-            new DataGridViewTextBoxColumn { Name = "ChiSoNuocCu", HeaderText = "Nước cũ", DataPropertyName = "ChiSoNuocCu", FillWeight = 10 },
-            new DataGridViewTextBoxColumn { Name = "ChiSoNuocMoi", HeaderText = "Nước mới", DataPropertyName = "ChiSoNuocMoi", FillWeight = 10 },
-            new DataGridViewTextBoxColumn { Name = "SoNuocTieuThu", HeaderText = "Nước TT (m3)", DataPropertyName = "SoNuocTieuThu", FillWeight = 12 },
+            new DataGridViewTextBoxColumn { Name = "Id", HeaderText = "ID", DataPropertyName = "Id", MinimumWidth = 45 },
+            new DataGridViewTextBoxColumn { Name = "PhongId", HeaderText = "Phòng ID", DataPropertyName = "PhongId", MinimumWidth = 80 },
+            new DataGridViewTextBoxColumn { Name = "ChiSoDienCu", HeaderText = "Điện cũ", DataPropertyName = "ChiSoDienCu", MinimumWidth = 75 },
+            new DataGridViewTextBoxColumn { Name = "ChiSoDienMoi", HeaderText = "Điện mới", DataPropertyName = "ChiSoDienMoi", MinimumWidth = 80 },
+            new DataGridViewTextBoxColumn { Name = "SoDienTieuThu", HeaderText = "Điện TT (kWh)", DataPropertyName = "SoDienTieuThu", MinimumWidth = 105 },
+            new DataGridViewTextBoxColumn { Name = "ChiSoNuocCu", HeaderText = "Nước cũ", DataPropertyName = "ChiSoNuocCu", MinimumWidth = 75 },
+            new DataGridViewTextBoxColumn { Name = "ChiSoNuocMoi", HeaderText = "Nước mới", DataPropertyName = "ChiSoNuocMoi", MinimumWidth = 80 },
+            new DataGridViewTextBoxColumn { Name = "SoNuocTieuThu", HeaderText = "Nước TT (m3)", DataPropertyName = "SoNuocTieuThu", MinimumWidth = 105 },
             new DataGridViewTextBoxColumn
             {
                 Name = "NgayChot",
                 HeaderText = "Ngày chốt",
                 DataPropertyName = "NgayChot",
-                FillWeight = 14,
+                MinimumWidth = 95,
                 DefaultCellStyle = new DataGridViewCellStyle { Format = "dd/MM/yyyy" }
             },
-            new DataGridViewCheckBoxColumn { Name = "DaLapHoaDon", HeaderText = "Đã lập HĐ", DataPropertyName = "DaLapHoaDon", FillWeight = 10 }
+            new DataGridViewCheckBoxColumn { Name = "DaLapHoaDon", HeaderText = "Đã lập HĐ", DataPropertyName = "DaLapHoaDon", MinimumWidth = 85 }
         );
         _dgvChiSo.SelectionChanged += (_, _) => BindSelectedRow();
 

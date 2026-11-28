@@ -125,20 +125,24 @@ public class frm032_bc_dashboard_tong_hop : Form
             ReadOnly = true,
             SelectionMode = DataGridViewSelectionMode.FullRowSelect,
             RowHeadersVisible = false,
+            ScrollBars = ScrollBars.Both,
+            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
             AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
         };
+        _dgvRecent6.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
         _dgvRecent6.Columns.AddRange(
-            new DataGridViewTextBoxColumn { Name = "Ky", HeaderText = "Kỳ", DataPropertyName = "Ky", FillWeight = 12 },
-            new DataGridViewTextBoxColumn { Name = "SoHoaDon", HeaderText = "Số hóa đơn", DataPropertyName = "SoHoaDon", FillWeight = 12 },
-            CreateMoneyCol("TongPhatSinh", "Phát sinh (VNĐ)", "TongPhatSinh", 22),
-            CreateMoneyCol("TongDaThu", "Thực thu (VNĐ)", "TongDaThu", 22),
-            CreateMoneyCol("TongConNo", "Còn nợ (VNĐ)", "TongConNo", 20),
+            new DataGridViewTextBoxColumn { Name = "Ky", HeaderText = "Kỳ", DataPropertyName = "Ky", FillWeight = 12, MinimumWidth = 75 },
+            new DataGridViewTextBoxColumn { Name = "SoHoaDon", HeaderText = "Số hóa đơn", DataPropertyName = "SoHoaDon", FillWeight = 12, MinimumWidth = 85 },
+            CreateMoneyCol("TongPhatSinh", "Phát sinh (VNĐ)", "TongPhatSinh", 22, 120),
+            CreateMoneyCol("TongDaThu", "Thực thu (VNĐ)", "TongDaThu", 22, 120),
+            CreateMoneyCol("TongConNo", "Còn nợ (VNĐ)", "TongConNo", 20, 115),
             new DataGridViewTextBoxColumn
             {
                 Name = "TyLeThu",
                 HeaderText = "Tỷ lệ thu (%)",
                 DataPropertyName = "TyLeThu",
                 FillWeight = 12,
+                MinimumWidth = 95,
                 DefaultCellStyle = new DataGridViewCellStyle { Format = "0.0", Alignment = DataGridViewContentAlignment.MiddleRight }
             }
         );
@@ -294,7 +298,12 @@ public class frm032_bc_dashboard_tong_hop : Form
         return card;
     }
 
-    private static DataGridViewTextBoxColumn CreateMoneyCol(string name, string header, string prop, float weight)
+    private static DataGridViewTextBoxColumn CreateMoneyCol(
+        string name,
+        string header,
+        string prop,
+        float weight,
+        int minWidth = 110)
     {
         return new DataGridViewTextBoxColumn
         {
@@ -302,6 +311,7 @@ public class frm032_bc_dashboard_tong_hop : Form
             HeaderText = header,
             DataPropertyName = prop,
             FillWeight = weight,
+            MinimumWidth = minWidth,
             DefaultCellStyle = new DataGridViewCellStyle { Format = "#,##0", Alignment = DataGridViewContentAlignment.MiddleRight }
         };
     }

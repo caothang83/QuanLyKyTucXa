@@ -141,28 +141,28 @@ public class frm023_nv_hoa_don_thu_tien : Form
 
         tabControl.TabPages.AddRange(new[] { tabChiTiet, tabPhieuThu });
 
-        // 3. Bảng Master danh sách hóa đơn (Fill)
-        _dgvHoaDon = CreateReadOnlyGrid();
+        // 3. Bảng Master danh sách hóa đơn (12 cột -> DisplayedCells + MinimumWidth + cuộn ngang mượt)
+        _dgvHoaDon = CreateReadOnlyGrid(DataGridViewAutoSizeColumnsMode.DisplayedCells);
         _dgvHoaDon.Columns.AddRange(
-            new DataGridViewTextBoxColumn { Name = "Id", HeaderText = "ID", DataPropertyName = "Id", FillWeight = 6 },
-            new DataGridViewTextBoxColumn { Name = "MaHoaDon", HeaderText = "Mã hóa đơn", DataPropertyName = "MaHoaDon", FillWeight = 18 },
-            new DataGridViewTextBoxColumn { Name = "HopDongId", HeaderText = "HĐ ID", DataPropertyName = "HopDongId", FillWeight = 7 },
-            new DataGridViewTextBoxColumn { Name = "PhongId", HeaderText = "Phòng", DataPropertyName = "PhongId", FillWeight = 7 },
-            new DataGridViewTextBoxColumn { Name = "SinhVienId", HeaderText = "SV ID", DataPropertyName = "SinhVienId", FillWeight = 7 },
-            new DataGridViewTextBoxColumn { Name = "Thang", HeaderText = "Tháng", DataPropertyName = "Thang", FillWeight = 6 },
-            new DataGridViewTextBoxColumn { Name = "Nam", HeaderText = "Năm", DataPropertyName = "Nam", FillWeight = 7 },
-            CreateMoneyColumn("TongTien", "Tổng tiền", "TongTien", 12),
-            CreateMoneyColumn("DaThanhToan", "Đã thu", "DaThanhToan", 11),
-            CreateMoneyColumn("ConNo", "Còn nợ", "ConNo", 11),
+            new DataGridViewTextBoxColumn { Name = "Id", HeaderText = "ID", DataPropertyName = "Id", MinimumWidth = 45 },
+            new DataGridViewTextBoxColumn { Name = "MaHoaDon", HeaderText = "Mã hóa đơn", DataPropertyName = "MaHoaDon", MinimumWidth = 135 },
+            new DataGridViewTextBoxColumn { Name = "HopDongId", HeaderText = "HĐ ID", DataPropertyName = "HopDongId", MinimumWidth = 65 },
+            new DataGridViewTextBoxColumn { Name = "PhongId", HeaderText = "Phòng", DataPropertyName = "PhongId", MinimumWidth = 65 },
+            new DataGridViewTextBoxColumn { Name = "SinhVienId", HeaderText = "SV ID", DataPropertyName = "SinhVienId", MinimumWidth = 65 },
+            new DataGridViewTextBoxColumn { Name = "Thang", HeaderText = "Tháng", DataPropertyName = "Thang", MinimumWidth = 60 },
+            new DataGridViewTextBoxColumn { Name = "Nam", HeaderText = "Năm", DataPropertyName = "Nam", MinimumWidth = 65 },
+            CreateMoneyColumn("TongTien", "Tổng tiền", "TongTien", 12, 110),
+            CreateMoneyColumn("DaThanhToan", "Đã thu", "DaThanhToan", 11, 105),
+            CreateMoneyColumn("ConNo", "Còn nợ", "ConNo", 11, 105),
             new DataGridViewTextBoxColumn
             {
                 Name = "HanThanhToan",
                 HeaderText = "Hạn TT",
                 DataPropertyName = "HanThanhToan",
-                FillWeight = 10,
+                MinimumWidth = 95,
                 DefaultCellStyle = new DataGridViewCellStyle { Format = "dd/MM/yyyy" }
             },
-            new DataGridViewTextBoxColumn { Name = "TrangThai", HeaderText = "Trạng thái", DataPropertyName = "TrangThai", FillWeight = 13 }
+            new DataGridViewTextBoxColumn { Name = "TrangThai", HeaderText = "Trạng thái", DataPropertyName = "TrangThai", MinimumWidth = 120 }
         );
         _dgvHoaDon.SelectionChanged += (_, _) => BindSelectedInvoice();
 
@@ -470,9 +470,10 @@ public class frm023_nv_hoa_don_thu_tien : Form
         }
     }
 
-    private static DataGridView CreateReadOnlyGrid()
+    private static DataGridView CreateReadOnlyGrid(
+        DataGridViewAutoSizeColumnsMode autoSizeMode = DataGridViewAutoSizeColumnsMode.Fill)
     {
-        return new DataGridView
+        var grid = new DataGridView
         {
             Dock = DockStyle.Fill,
             BackgroundColor = Color.White,
@@ -484,11 +485,20 @@ public class frm023_nv_hoa_don_thu_tien : Form
             SelectionMode = DataGridViewSelectionMode.FullRowSelect,
             MultiSelect = false,
             RowHeadersVisible = false,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
+            ScrollBars = ScrollBars.Both,
+            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
+            AutoSizeColumnsMode = autoSizeMode
         };
+        grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
+        return grid;
     }
 
-    private static DataGridViewTextBoxColumn CreateMoneyColumn(string name, string header, string property, float weight)
+    private static DataGridViewTextBoxColumn CreateMoneyColumn(
+        string name,
+        string header,
+        string property,
+        float weight,
+        int minWidth = 95)
     {
         return new DataGridViewTextBoxColumn
         {
@@ -496,6 +506,7 @@ public class frm023_nv_hoa_don_thu_tien : Form
             HeaderText = header,
             DataPropertyName = property,
             FillWeight = weight,
+            MinimumWidth = minWidth,
             DefaultCellStyle = new DataGridViewCellStyle
             {
                 Format = "#,##0",
