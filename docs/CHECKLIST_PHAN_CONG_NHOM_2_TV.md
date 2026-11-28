@@ -25,92 +25,92 @@
 
 ## GIAI ĐOẠN 1: KHỞI TẠO & ĐỒNG BỘ CHUNG (TUẦN 1 — CẢ 2 THÀNH VIÊN)
 
-- [ ] **Chung:** Thiết lập Git repository, `.gitignore` chuẩn .NET, quy ước Branch (`feature/tv1-...`, `feature/tv2-...`) và quy trình Pull Request Review chéo.
-- [ ] **Chung:** Khảo sát 4W+1H (Mindmap) và tổng hợp biểu mẫu thực tế (`docs/01_KhaoSat_4W1H_BieuMau.md`).
-- [ ] **Chung:** Chốt BFD ≥ 6 nhánh, ERD hợp nhất (≥ 3 quan hệ `n–n` có thuộc tính), CSDL 3NF ≥ 13 bảng (`Database/01_schema_3nf.sql`).
-- [ ] **Chung:** Chốt `QuanLyKyTucXa.Domain` (15 lớp Entity, Enums, cây `CustomException`, `IUnitOfWork`) và **Hợp đồng giao tiếp TV1↔TV2**:
+- [x] **Chung:** Thiết lập Git repository, `.gitignore` chuẩn .NET, quy ước Branch (`feature/tv1-...`, `feature/tv2-...`) và quy trình Pull Request Review chéo.
+- [x] **Chung:** Khảo sát 4W+1H (Mindmap) và tổng hợp biểu mẫu thực tế (`docs/01_KhaoSat_4W1H_BieuMau.md`).
+- [x] **Chung:** Chốt BFD ≥ 6 nhánh, ERD hợp nhất (≥ 3 quan hệ `n–n` có thuộc tính), CSDL 3NF ≥ 13 bảng (`Database/01_schema_3nf.sql`).
+- [x] **Chung:** Chốt `QuanLyKyTucXa.Domain` (15 lớp Entity, Enums, cây `CustomException`, `IUnitOfWork`) và **Hợp đồng giao tiếp TV1↔TV2**:
   - `IContractQueryService` (TV1 cung cấp cho TV2).
   - `IBillingQueryService` (TV2 cung cấp cho TV1).
   - `ContractCreatedEvent`, `ViolationRecordedEvent` (`IDomainEventDispatcher`).
-- [ ] **Chung:** Dựng `QuanLyKyTucXa.UI/Forms/frm001_main_shell.cs`, `Program.cs` (DI Composition Root), `appsettings.json` (1 file cấu hình ngoài duy nhất) và thống nhất UI/UX (font, màu, định dạng tiền `#,##0`, ngày `dd/MM/yyyy`).
+- [x] **Chung:** Dựng `QuanLyKyTucXa.UI/Forms/frm001_main_shell.cs`, `Program.cs` (DI Composition Root), `appsettings.json` (1 file cấu hình ngoài duy nhất) và thống nhất UI/UX (font, màu, định dạng tiền `#,##0`, ngày `dd/MM/yyyy`).
 
 ---
 
 ## GIAI ĐOẠN 2: PHÂN CÔNG DỌC — THÀNH VIÊN 1 (PHÂN HỆ LƯU TRÚ & NỘI TRÚ)
 
 ### 2.1. Phân tích & Thiết kế (TV1)
-- [ ] Đặc tả ≥ 4 Use Case cốt lõi: Quản lý phòng/giường, Lập hợp đồng lưu trú (phức hợp), Chuyển phòng/Thanh lý hợp đồng (liên phân hệ), Ghi nhận vi phạm kỷ luật (liên phân hệ).
-- [ ] Vẽ ≥ 2 sơ đồ hành vi: **State Diagram** (vòng đời `HopDong`) & **Sequence Diagram** (Luồng lập/thanh lý hợp đồng xuyên phân hệ TV1→TV2).
-- [ ] Hoàn thiện phần UML các lớp thuộc phân hệ Lưu trú & đồng bộ vào UML tổng.
+- [x] Đặc tả ≥ 4 Use Case cốt lõi: Quản lý phòng/giường, Lập hợp đồng lưu trú (phức hợp), Chuyển phòng/Thanh lý hợp đồng (liên phân hệ), Ghi nhận vi phạm kỷ luật (liên phân hệ).
+- [x] Vẽ ≥ 2 sơ đồ hành vi: **State Diagram** (vòng đời `HopDong`) & **Sequence Diagram** (Luồng lập/thanh lý hợp đồng xuyên phân hệ TV1→TV2).
+- [x] Hoàn thiện phần UML các lớp thuộc phân hệ Lưu trú & đồng bộ vào UML tổng.
 
 ### 2.2. CSDL & DAL (TV1)
-- [ ] Viết script tạo bảng + ràng buộc PK/FK/Check cho 8 bảng: `NGUOI_DUNG`, `VAI_TRO`, `TOA_NHA`, `LOAI_PHONG`, `PHONG`, `SINH_VIEN`, `HOP_DONG`, `LICH_SU_CHUYEN_PHONG`, `VI_PHAM_KY_LUAT`.
-- [ ] Cài đặt Parameterized SQL 100% cho 6 Repository: `NguoiDungRepository`, `ToaNhaRepository`, `PhongRepository`, `SinhVienRepository`, `HopDongRepository`, `ViPhamRepository`.
-- [ ] Chuẩn bị ≥ 60 dòng Seed Data (tài khoản 3 vai trò hash mật khẩu, tòa nhà, phòng, sinh viên, hợp đồng đủ trạng thái Hiệu lực/Hết hạn/Đã hủy, vi phạm).
+- [x] Viết script tạo bảng + ràng buộc PK/FK/Check cho 8 bảng: `NGUOI_DUNG`, `VAI_TRO`, `TOA_NHA`, `LOAI_PHONG`, `PHONG`, `SINH_VIEN`, `HOP_DONG`, `LICH_SU_CHUYEN_PHONG`, `VI_PHAM_KY_LUAT`.
+- [x] Cài đặt Parameterized SQL 100% cho 6 Repository: `NguoiDungRepository`, `ToaNhaRepository`, `PhongRepository`, `SinhVienRepository`, `HopDongRepository`, `ViPhamRepository`.
+- [x] Chuẩn bị ≥ 60 dòng Seed Data (tài khoản 3 vai trò hash mật khẩu, tòa nhà, phòng, sinh viên, hợp đồng đủ trạng thái Hiệu lực/Hết hạn/Đã hủy, vi phạm).
 
 ### 2.3. BLL & Design Pattern (TV1)
-- [ ] Cài đặt `PasswordHasher`, `AuthorizationGuard` (chặn quyền RBAC ngay tầng Service) và `AuthService`.
-- [ ] Cài đặt `RoomManagementService`, `StudentService`, `ViolationService`.
-- [ ] Cài đặt `ContractService` (implement `IContractQueryService`):
+- [x] Cài đặt `PasswordHasher`, `AuthorizationGuard` (chặn quyền RBAC ngay tầng Service) và `AuthService`.
+- [x] Cài đặt `RoomManagementService`, `StudentService`, `ViolationService`.
+- [x] Cài đặt `ContractService` (implement `IContractQueryService`):
   - Dùng **State Pattern** (`IContractState`: `ActiveContractState`, `ExpiredContractState`, `TerminatedContractState`) bảo vệ chuyển trạng thái hợp lệ.
   - Dùng `IUnitOfWork` đảm bảo **ACID Transaction** khi lập hợp đồng (cập nhật sĩ số phòng + phát `ContractCreatedEvent`).
   - Gọi `IBillingQueryService.HasUnpaidDebt()` trước khi cho phép thanh lý hợp đồng.
   - Phát `ViolationRecordedEvent` khi ghi nhận vi phạm có tiền phạt.
 
 ### 2.4. Giao diện WinForms & Báo cáo (TV1)
-- [ ] `frm000_dang_nhap.cs`: Đăng nhập hash, phân quyền menu theo 3 vai trò.
-- [ ] `frm010_dm_nguoi_dung.cs`: Quản lý tài khoản & vai trò (chỉ Admin).
-- [ ] `frm011_dm_toa_nha_phong.cs` (**Master-Detail**): Tòa nhà → Danh sách phòng/giường, lọc đa tiêu chí.
-- [ ] `frm012_dm_sinh_vien.cs`: Quản lý hồ sơ sinh viên, tìm kiếm/lọc đa tiêu chí.
-- [ ] `frm020_nv_hop_dong.cs` (**Master-Detail**): Lập hợp đồng, gia hạn, chuyển phòng, thanh lý (Validation 2 lớp).
-- [ ] `frm021_nv_vi_pham_su_co.cs` (**Master-Detail**): Ghi nhận vi phạm/sự cố & mức phạt.
-- [ ] `frm030_bc_luu_tru_lap_day.cs`: 2 báo cáo (Biểu đồ tỷ lệ lấp đầy theo tòa nhà + Danh sách SV lưu trú / sắp hết hạn HĐ) + gọi `IReportExporter` xuất Excel/PDF.
+- [x] `frm000_dang_nhap.cs`: Đăng nhập hash, phân quyền menu theo 3 vai trò.
+- [x] `frm010_dm_nguoi_dung.cs`: Quản lý tài khoản & vai trò (chỉ Admin).
+- [x] `frm011_dm_toa_nha_phong.cs` (**Master-Detail**): Tòa nhà → Danh sách phòng/giường, lọc đa tiêu chí.
+- [x] `frm012_dm_sinh_vien.cs`: Quản lý hồ sơ sinh viên, tìm kiếm/lọc đa tiêu chí.
+- [x] `frm020_nv_hop_dong.cs` (**Master-Detail**): Lập hợp đồng, gia hạn, chuyển phòng, thanh lý (Validation 2 lớp).
+- [x] `frm021_nv_vi_pham_su_co.cs` (**Master-Detail**): Ghi nhận vi phạm/sự cố & mức phạt.
+- [x] `frm030_bc_luu_tru_lap_day.cs`: 2 báo cáo (Biểu đồ tỷ lệ lấp đầy theo tòa nhà + Danh sách SV lưu trú / sắp hết hạn HĐ) + gọi `IReportExporter` xuất Excel/PDF.
 
 ### 2.5. Kiểm thử (TV1)
-- [ ] Viết **≥ 9 Unit Tests (AAA)** trong `tests/QuanLyKyTucXa.UnitTests/TV1/` (`ContractServiceTests`, `ContractStateTests`, `RoomManagementServiceTests`, `ViolationServiceTests`), trong đó **≥ 2 ca Mock `IBillingQueryService`** (chạy PASS không cần DB và không cần code thật TV2).
-- [ ] Viết **≥ 4 Integration Tests**: Luồng lập/thanh lý HĐ liên phân hệ, Rollback khi lỗi giữa chừng, kiểm tra RBAC 3 vai trò.
+- [x] Viết **≥ 9 Unit Tests (AAA)** trong `tests/QuanLyKyTucXa.UnitTests/TV1/` (`ContractServiceTests`, `ContractStateTests`, `RoomManagementServiceTests`, `ViolationServiceTests`), trong đó **≥ 2 ca Mock `IBillingQueryService`** (chạy PASS không cần DB và không cần code thật TV2).
+- [x] Viết **≥ 4 Integration Tests**: Luồng lập/thanh lý HĐ liên phân hệ, Rollback khi lỗi giữa chừng, kiểm tra RBAC 3 vai trò.
 
 ---
 
 ## GIAI ĐOẠN 3: PHÂN CÔNG DỌC — THÀNH VIÊN 2 (PHÂN HỆ TÀI CHÍNH, DỊCH VỤ & BÁO CÁO)
 
 ### 3.1. Phân tích & Thiết kế (TV2)
-- [ ] Đặc tả ≥ 4 Use Case cốt lõi: Quản lý dịch vụ & biểu giá, Chốt chỉ số điện nước theo kỳ (phức hợp), Lập hóa đơn tổng hợp & Thu tiền (phức hợp + liên phân hệ), Báo cáo doanh thu/công nợ & Dashboard tổng hợp.
-- [ ] Vẽ ≥ 2 sơ đồ hành vi: **Sequence Diagram** (Luồng lập hóa đơn tự động từ sự kiện/chỉ số điện nước) & **State Diagram** (vòng đời `HoaDon`: Chưa thu → Thu một phần → Đã thanh toán / Quá hạn / Đã hủy).
-- [ ] Hoàn thiện phần UML các lớp thuộc phân hệ Tài chính & đồng bộ vào UML tổng.
+- [x] Đặc tả ≥ 4 Use Case cốt lõi: Quản lý dịch vụ & biểu giá, Chốt chỉ số điện nước theo kỳ (phức hợp), Lập hóa đơn tổng hợp & Thu tiền (phức hợp + liên phân hệ), Báo cáo doanh thu/công nợ & Dashboard tổng hợp.
+- [x] Vẽ ≥ 2 sơ đồ hành vi: **Sequence Diagram** (Luồng lập hóa đơn tự động từ sự kiện/chỉ số điện nước) & **State Diagram** (vòng đời `HoaDon`: Chưa thu → Thu một phần → Đã thanh toán / Quá hạn / Đã hủy).
+- [x] Hoàn thiện phần UML các lớp thuộc phân hệ Tài chính & đồng bộ vào UML tổng.
 
 ### 3.2. CSDL & DAL (TV2)
-- [ ] Viết script tạo bảng + ràng buộc PK/FK (gồm ≥ 2 FK nối sang `HOP_DONG`, `PHONG`, `SINH_VIEN` của TV1) cho 5 bảng: `DICH_VU`, `CHI_SO_DIEN_NUOC`, `HOA_DON`, `CHI_TIET_HOA_DON`, `PHIEU_THU`.
-- [ ] Cài đặt `DbConnectionFactory`, `SqlUnitOfWork` (dùng chung) và Parameterized SQL 100% cho 4 Repository: `DichVuRepository`, `ChiSoDienNuocRepository`, `HoaDonRepository`, `PhieuThuRepository`.
-- [ ] Chuẩn bị ≥ 60 dòng Seed Data liên thông với dữ liệu TV1 (dịch vụ, chỉ số điện nước 3 tháng liên tiếp, hóa đơn & chi tiết hóa đơn đủ trạng thái Đã thu/Quá hạn/Công nợ, phiếu thu).
+- [x] Viết script tạo bảng + ràng buộc PK/FK (gồm ≥ 2 FK nối sang `HOP_DONG`, `PHONG`, `SINH_VIEN` của TV1) cho 5 bảng: `DICH_VU`, `CHI_SO_DIEN_NUOC`, `HOA_DON`, `CHI_TIET_HOA_DON`, `PHIEU_THU`.
+- [x] Cài đặt `DbConnectionFactory`, `SqlUnitOfWork` (dùng chung) và Parameterized SQL 100% cho 4 Repository: `DichVuRepository`, `ChiSoDienNuocRepository`, `HoaDonRepository`, `PhieuThuRepository`.
+- [x] Chuẩn bị ≥ 60 dòng Seed Data liên thông với dữ liệu TV1 (dịch vụ, chỉ số điện nước 3 tháng liên tiếp, hóa đơn & chi tiết hóa đơn đủ trạng thái Đã thu/Quá hạn/Công nợ, phiếu thu).
 
 ### 3.3. BLL & Design Pattern (TV2)
-- [ ] Cài đặt `ServiceCatalogService`, `UtilityMeterService`, `ReportService`.
-- [ ] Cài đặt `BillingService` (implement `IBillingQueryService`):
+- [x] Cài đặt `ServiceCatalogService`, `UtilityMeterService`, `ReportService`.
+- [x] Cài đặt `BillingService` (implement `IBillingQueryService`):
   - Dùng **Strategy Pattern** (`IPricingStrategy`: `StandardTieredPricingStrategy`, `PolicyDiscountPricingStrategy`) để tính tiền điện nước bậc thang & chính sách miễn giảm *(chuẩn bị sẵn cho Live OCP)*.
   - Dùng **Observer Handlers** (`ContractCreatedInvoiceHandler`, `ViolationRecordedFeeHandler`) lắng nghe sự kiện từ TV1 để tự động sinh hóa đơn cọc/phí phạt.
   - Dùng `IUnitOfWork` đảm bảo **ACID Transaction** khi lập hóa đơn + chi tiết hóa đơn và khi thu tiền (tạo `PHIEU_THU` + cập nhật trạng thái `HOA_DON`).
-- [ ] Cài đặt **Factory Method Pattern** (`IReportExporter`, `ReportExporterFactory`, `ExcelReportExporter`, `PdfReportExporter`) xuất tệp sạch font Việt *(chuẩn bị sẵn cho Live OCP: thêm `CsvReportExporter`)*.
+- [x] Cài đặt **Factory Method Pattern** (`IReportExporter`, `ReportExporterFactory`, `ExcelReportExporter`, `PdfReportExporter`) xuất tệp sạch font Việt *(chuẩn bị sẵn cho Live OCP: thêm `CsvReportExporter`)*.
 
 ### 3.4. Giao diện WinForms & Báo cáo (TV2)
-- [ ] `frm013_dm_dich_vu_bieu_gia.cs`: Quản lý danh mục dịch vụ & đơn giá.
-- [ ] `frm022_nv_chot_dien_nuoc.cs` (**Master-Detail**): Chọn tòa nhà/kỳ tháng → Nhập chỉ số cũ/mới, tự tính tiêu thụ & thành tiền.
-- [ ] `frm023_nv_hoa_don_thu_tien.cs` (**Master-Detail**): Lập hóa đơn tổng hợp (tiền phòng + điện nước + dịch vụ + phạt), tự tính tổng động, lập phiếu thu & theo dõi công nợ.
-- [ ] `frm031_bc_doanh_thu_cong_no.cs`: 2 báo cáo (Doanh thu theo tháng/kỳ có biểu đồ + Công nợ & hóa đơn quá hạn) + xuất Excel/PDF.
-- [ ] `frm032_bc_dashboard_tong_hop.cs`: **Dashboard tổng hợp liên phân hệ** (đối chiếu sĩ số lưu trú từ `IContractQueryService` của TV1 ↔ Doanh thu & Công nợ của TV2).
+- [x] `frm013_dm_dich_vu_bieu_gia.cs`: Quản lý danh mục dịch vụ & đơn giá.
+- [x] `frm022_nv_chot_dien_nuoc.cs` (**Master-Detail**): Chọn tòa nhà/kỳ tháng → Nhập chỉ số cũ/mới, tự tính tiêu thụ & thành tiền.
+- [x] `frm023_nv_hoa_don_thu_tien.cs` (**Master-Detail**): Lập hóa đơn tổng hợp (tiền phòng + điện nước + dịch vụ + phạt), tự tính tổng động, lập phiếu thu & theo dõi công nợ.
+- [x] `frm031_bc_doanh_thu_cong_no.cs`: 2 báo cáo (Doanh thu theo tháng/kỳ có biểu đồ + Công nợ & hóa đơn quá hạn) + xuất Excel/PDF.
+- [x] `frm032_bc_dashboard_tong_hop.cs`: **Dashboard tổng hợp liên phân hệ** (đối chiếu sĩ số lưu trú từ `IContractQueryService` của TV1 ↔ Doanh thu & Công nợ của TV2).
 
 ### 3.5. Kiểm thử (TV2)
-- [ ] Viết **≥ 9 Unit Tests (AAA)** trong `tests/QuanLyKyTucXa.UnitTests/TV2/` (`BillingServiceTests`, `PricingStrategyTests`, `UtilityMeterServiceTests`, `ReportExporterFactoryTests`), trong đó **≥ 2 ca Mock `IContractQueryService`** (chạy PASS không cần DB và không cần code thật TV1).
-- [ ] Viết **≥ 4 Integration Tests**: Luồng sinh hóa đơn/phạt từ TV1, Rollback khi lỗi ghi `CHI_TIET_HOA_DON`/`PHIEU_THU`, đối chiếu số liệu 2 báo cáo khớp 100% bảng tính tay trên Seed Data.
+- [x] Viết **≥ 9 Unit Tests (AAA)** trong `tests/QuanLyKyTucXa.UnitTests/TV2/` (`BillingServiceTests`, `PricingStrategyTests`, `UtilityMeterServiceTests`, `ReportExporterFactoryTests`), trong đó **≥ 2 ca Mock `IContractQueryService`** (chạy PASS không cần DB và không cần code thật TV1).
+- [x] Viết **≥ 4 Integration Tests**: Luồng sinh hóa đơn/phạt từ TV1, Rollback khi lỗi ghi `CHI_TIET_HOA_DON`/`PHIEU_THU`, đối chiếu số liệu 2 báo cáo khớp 100% bảng tính tay trên Seed Data.
 
 ---
 
 ## GIAI ĐOẠN 4: TÍCH HỢP, CLEAN-ROOM & CHUẨN BỊ VẤN ĐÁP CHÉO (TUẦN CUỐI — CẢ 2 TV)
 
-- [ ] **Gộp Seed Data & Script 1-Click:** Ghép `Database/02_seed_data_120plus.sql` (≥ 120 bản ghi liên thông) và test `Database/reset_db.ps1` chạy 1 lần sạch lỗi.
-- [ ] **Chạy toàn bộ Test Suite:** Xác nhận ≥ 26 tests PASS 100% (tắt DB thật vẫn chạy PASS ≥ 18 Unit Tests).
-- [ ] **Kiểm tra Clean-Room:** Clone repo sang thư mục mới, build & run theo `README.md` trong ≤ 3 phút.
-- [ ] **Hồ sơ bàn giao:** Hoàn thiện `README.md` (hướng dẫn DB, Seed, tài khoản 3 vai trò, lệnh Test), Slide báo cáo, Video Demo 3–5 phút, điền bảng Tự kê khai khối lượng.
+- [x] **Gộp Seed Data & Script 1-Click:** Ghép `Database/02_seed_data_120plus.sql` (≥ 120 bản ghi liên thông) và test `Database/reset_db.ps1` chạy 1 lần sạch lỗi.
+- [x] **Chạy toàn bộ Test Suite:** Xác nhận ≥ 26 tests PASS 100% (tắt DB thật vẫn chạy PASS ≥ 18 Unit Tests).
+- [x] **Kiểm tra Clean-Room:** Clone repo sang thư mục mới, build & run theo `README.md` trong ≤ 3 phút.
+- [ ] **Hồ sơ bàn giao:** Hoàn thiện `README.md` (đã xong), Slide báo cáo, Video Demo 3–5 phút, điền bảng Tự kê khai khối lượng.
 - [ ] **Tập Vấn đáp chéo & Live OCP (tắt AI):**
   - TV1 giải thích được `IPricingStrategy`, `ReportExporterFactory` và bảng `HOA_DON`/`CHI_TIET_HOA_DON` của TV2.
   - TV2 giải thích được `IContractState`, `ContractCreatedEvent` và bảng `HOP_DONG`/`VI_PHAM_KY_LUAT` của TV1.
