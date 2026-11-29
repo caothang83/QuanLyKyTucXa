@@ -215,7 +215,6 @@ public class frm000_dang_nhap : Form
             var user = _authService.Login(username, password);
             AuthenticatedUser = user;
             _txtPassword.Clear();
-            CapNhatMainShell(user);
             CapNhatTrangThaiHienTai();
 
             MessageBox.Show(
@@ -223,6 +222,8 @@ public class frm000_dang_nhap : Form
                 "Đăng nhập thành công",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
+
+            CapNhatMainShell(user);
         }
         catch (DomainException ex)
         {
@@ -244,10 +245,10 @@ public class frm000_dang_nhap : Form
 
     private void CapNhatMainShell(NguoiDung? user)
     {
-        if (FindForm() is frm001_main_shell shell)
-        {
-            shell.ApDungPhanQuyen(user);
-        }
+        var shell = Parent?.FindForm() as frm001_main_shell
+            ?? Application.OpenForms.OfType<frm001_main_shell>().FirstOrDefault();
+
+        shell?.ApDungPhanQuyen(user);
     }
 
     private void CapNhatTrangThaiHienTai()
