@@ -228,6 +228,44 @@ public class ContractService : IContractQueryService
     public int CountOccupiedBeds()
         => _phongRepository.GetAll().Sum(p => p.SoNguoiDangO);
 
+    public IReadOnlyList<BuildingLookupItem> GetBuildingLookups()
+        => _toaNhaRepository.GetAll()
+            .OrderBy(t => t.MaToaNha)
+            .Select(t => new BuildingLookupItem(t.Id, t.MaToaNha, t.TenToaNha))
+            .ToList();
+
+    public IReadOnlyList<RoomLookupItem> GetRoomLookups(int? toaNhaId = null)
+        => _phongRepository.Search(toaNhaId, null, null)
+            .OrderBy(p => p.MaPhong)
+            .Select(p => new RoomLookupItem(p.Id, p.ToaNhaId, p.MaPhong, p.SoPhong, p.GiaThueThang))
+            .ToList();
+
+    public IReadOnlyList<ActiveContractLookupItem> GetActiveContractLookups()
+    {
+        var activeContracts = _hopDongRepository.GetByTrangThai(TrangThaiHopDong.HieuLuc);
+        var roomMap = _phongRepository.GetAll().ToDictionary(p => p.Id);
+        var studentMap = _sinhVienRepository.GetAll().ToDictionary(s => s.Id);
+
+        return activeContracts
+            .OrderBy(c => c.MaHopDong)
+            .Select(c =>
+            {
+                roomMap.TryGetValue(c.PhongId, out var room);
+                studentMap.TryGetValue(c.SinhVienId, out var sv);
+                return new ActiveContractLookupItem(
+                    c.Id,
+                    c.MaHopDong,
+                    c.PhongId,
+                    room?.MaPhong ?? $"P#{c.PhongId}",
+                    c.SinhVienId,
+                    sv?.MaSinhVien ?? $"SV#{c.SinhVienId}",
+                    sv?.HoTen ?? string.Empty,
+                    c.GiaThueThang,
+                    sv?.DienChinhSach ?? false);
+            })
+            .ToList();
+    }
+
     private void ValidateRoomEligibility(Phong room, SinhVien student)
     {
         if (!room.ConChoTrong)
@@ -280,15 +318,18 @@ public class ContractQueryService : IContractQueryService
     private readonly IHopDongRepository _hopDongRepository;
     private readonly IPhongRepository _phongRepository;
     private readonly ISinhVienRepository _sinhVienRepository;
+    private readonly IToaNhaRepository _toaNhaRepository;
 
     public ContractQueryService(
         IHopDongRepository hopDongRepository,
         IPhongRepository phongRepository,
-        ISinhVienRepository sinhVienRepository)
+        ISinhVienRepository sinhVienRepository,
+        IToaNhaRepository toaNhaRepository)
     {
         _hopDongRepository = hopDongRepository ?? throw new ArgumentNullException(nameof(hopDongRepository));
         _phongRepository = phongRepository ?? throw new ArgumentNullException(nameof(phongRepository));
         _sinhVienRepository = sinhVienRepository ?? throw new ArgumentNullException(nameof(sinhVienRepository));
+        _toaNhaRepository = toaNhaRepository ?? throw new ArgumentNullException(nameof(toaNhaRepository));
     }
 
     public HopDong? GetActiveContractByStudentId(int sinhVienId)
@@ -311,4 +352,42 @@ public class ContractQueryService : IContractQueryService
 
     public int CountOccupiedBeds()
         => _phongRepository.GetAll().Sum(p => p.SoNguoiDangO);
+
+    public IReadOnlyList<BuildingLookupItem> GetBuildingLookups()
+        => _toaNhaRepository.GetAll()
+            .OrderBy(t => t.MaToaNha)
+            .Select(t => new BuildingLookupItem(t.Id, t.MaToaNha, t.TenToaNha))
+            .ToList();
+
+    public IReadOnlyList<RoomLookupItem> GetRoomLookups(int? toaNhaId = null)
+        => _phongRepository.Search(toaNhaId, null, null)
+            .OrderBy(p => p.MaPhong)
+            .Select(p => new RoomLookupItem(p.Id, p.ToaNhaId, p.MaPhong, p.SoPhong, p.GiaThueThang))
+            .ToList();
+
+    public IReadOnlyList<ActiveContractLookupItem> GetActiveContractLookups()
+    {
+        var activeContracts = _hopDongRepository.GetByTrangThai(TrangThaiHopDong.HieuLuc);
+        var roomMap = _phongRepository.GetAll().ToDictionary(p => p.Id);
+        var studentMap = _sinhVienRepository.GetAll().ToDictionary(s => s.Id);
+
+        return activeContracts
+            .OrderBy(c => c.MaHopDong)
+            .Select(c =>
+            {
+                roomMap.TryGetValue(c.PhongId, out var room);
+                studentMap.TryGetValue(c.SinhVienId, out var sv);
+                return new ActiveContractLookupItem(
+                    c.Id,
+                    c.MaHopDong,
+                    c.PhongId,
+                    room?.MaPhong ?? $"P#{c.PhongId}",
+                    c.SinhVienId,
+                    sv?.MaSinhVien ?? $"SV#{c.SinhVienId}",
+                    sv?.HoTen ?? string.Empty,
+                    c.GiaThueThang,
+                    sv?.DienChinhSach ?? false);
+            })
+            .ToList();
+    }
 }
