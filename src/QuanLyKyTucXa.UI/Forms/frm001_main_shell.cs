@@ -1,47 +1,62 @@
 using Microsoft.Extensions.DependencyInjection;
+using QuanLyKyTucXa.BLL.Services;
 using QuanLyKyTucXa.Domain.Entities;
 using QuanLyKyTucXa.Domain.Enums;
+using QuanLyKyTucXa.UI.Theme;
 
 namespace QuanLyKyTucXa.UI.Forms;
 
 /// <summary>
-/// Màn hình chính (Main Shell) tích hợp điều hướng và phân quyền 3 vai trò cho toàn bộ phân hệ TV1 & TV2.
+/// Màn hình chính (Main Shell) với Sidebar cố định 232px, Topbar badge vai trò,
+/// phân quyền RBAC chặt chẽ 3 vai trò và tự động mở Đăng nhập khi chưa có phiên làm việc.
 /// </summary>
 public class frm001_main_shell : Form
 {
+    private static readonly Color SidebarBg = Color.FromArgb(15, 23, 42);         // #0F172A
+    private static readonly Color SidebarHover = Color.FromArgb(30, 41, 59);      // #1E293B
+    private static readonly Color SidebarActive = Color.FromArgb(30, 58, 138);    // #1E3A8A
+    private static readonly Color SidebarAccent = Color.FromArgb(59, 130, 246);   // #3B82F6
+    private static readonly Color SidebarGroupText = Color.FromArgb(148, 163, 184); // #94A3B8
+    private static readonly Color SidebarText = Color.FromArgb(248, 250, 252);    // #F8FAFC
+    private static readonly Color SidebarDisabled = Color.FromArgb(71, 85, 105);  // #475569
+
     private readonly IServiceProvider _serviceProvider;
+    private readonly List<SidebarNavButton> _navButtons = new();
     private NguoiDung? _nguoiDungHienTai;
     private Form? _activeChildForm;
+    private string? _activeFormName;
 
-    private MenuStrip _menuStrip = null!;
-    private Panel _headerPanel = null!;
-    private Label _lblTitle = null!;
+    private Panel _sidebarPanel = null!;
+    private Panel _topbarPanel = null!;
+    private Label _lblPageTitle = null!;
+    private Label _lblUserBadge = null!;
+    private Button _btnLogout = null!;
     private Panel _contentPanel = null!;
     private StatusStrip _statusStrip = null!;
     private ToolStripStatusLabel _lblUserStatus = null!;
     private ToolStripStatusLabel _lblRoleStatus = null!;
     private ToolStripStatusLabel _lblDateStatus = null!;
 
-    // Menu items phục vụ phân quyền 3 vai trò
-    private ToolStripMenuItem _mnuDangNhap = null!;
-    private ToolStripMenuItem _mnuNguoiDung = null!;
-    private ToolStripMenuItem _mnuToaNhaPhong = null!;
-    private ToolStripMenuItem _mnuSinhVien = null!;
-    private ToolStripMenuItem _mnuDichVu = null!;
-    private ToolStripMenuItem _mnuHopDong = null!;
-    private ToolStripMenuItem _mnuViPham = null!;
-    private ToolStripMenuItem _mnuDienNuoc = null!;
-    private ToolStripMenuItem _mnuHoaDon = null!;
-    private ToolStripMenuItem _mnuBcLuuTru = null!;
-    private ToolStripMenuItem _mnuBcDoanhThu = null!;
-    private ToolStripMenuItem _mnuDashboard = null!;
+    // Các nút điều hướng phục vụ phân quyền 3 vai trò
+    private SidebarNavButton _btnDangNhap = null!;
+    private SidebarNavButton _btnNguoiDung = null!;
+    private SidebarNavButton _btnToaNhaPhong = null!;
+    private SidebarNavButton _btnSinhVien = null!;
+    private SidebarNavButton _btnDichVu = null!;
+    private SidebarNavButton _btnHopDong = null!;
+    private SidebarNavButton _btnViPham = null!;
+    private SidebarNavButton _btnDienNuoc = null!;
+    private SidebarNavButton _btnHoaDon = null!;
+    private SidebarNavButton _btnBcLuuTru = null!;
+    private SidebarNavButton _btnBcDoanhThu = null!;
+    private SidebarNavButton _btnDashboard = null!;
 
     public frm001_main_shell(IServiceProvider serviceProvider)
     {
         _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
         InitializeLayout();
         ApDungPhanQuyen(null);
-        HienThiManHinhChao();
+        Load += (_, _) => MoFormCon("frm000_dang_nhap", "Đăng nhập hệ thống");
     }
 
     private void InitializeLayout()
@@ -50,75 +65,140 @@ public class frm001_main_shell : Form
         StartPosition = FormStartPosition.CenterScreen;
         WindowState = FormWindowState.Maximized;
         MinimumSize = new Size(1024, 680);
-        Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
-        BackColor = Color.FromArgb(245, 247, 250);
+        Font = DesignTokens.FontBody;
+        BackColor = DesignTokens.Canvas;
+        ForeColor = DesignTokens.TextPrimary;
 
-        // 1. MenuStrip
-        _menuStrip = new MenuStrip
+        // 1. Sidebar cố định 232px bên trái
+        _sidebarPanel = new Panel
         {
-            BackColor = Color.White,
-            Padding = new Padding(8, 4, 8, 4),
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Regular)
+            Dock = DockStyle.Left,
+            Width = 232,
+            BackColor = SidebarBg,
+            AutoScroll = true
         };
 
-        var mnuHeThong = new ToolStripMenuItem("Hệ thống");
-        _mnuDangNhap = new ToolStripMenuItem("Đăng nhập / Đổi tài khoản", null, (_, _) => MoFormCon("frm000_dang_nhap", "Đăng nhập hệ thống"));
-        _mnuNguoiDung = new ToolStripMenuItem("Quản lý người dùng (Admin)", null, (_, _) => MoFormCon("frm010_dm_nguoi_dung", "Quản lý người dùng"));
-        var mnuThoat = new ToolStripMenuItem("Thoát", null, (_, _) => Close());
-        mnuHeThong.DropDownItems.AddRange(new ToolStripItem[] { _mnuDangNhap, _mnuNguoiDung, new ToolStripSeparator(), mnuThoat });
-
-        var mnuDanhMuc = new ToolStripMenuItem("Danh mục");
-        _mnuToaNhaPhong = new ToolStripMenuItem("Tòa nhà & Phòng ở", null, (_, _) => MoFormCon("frm011_dm_toa_nha_phong", "Danh mục Tòa nhà & Phòng ở"));
-        _mnuSinhVien = new ToolStripMenuItem("Hồ sơ Sinh viên", null, (_, _) => MoFormCon("frm012_dm_sinh_vien", "Danh mục Sinh viên"));
-        _mnuDichVu = new ToolStripMenuItem("Dịch vụ & Biểu giá", null, (_, _) => MoFormCon("frm013_dm_dich_vu_bieu_gia", "Danh mục Dịch vụ & Biểu giá"));
-        mnuDanhMuc.DropDownItems.AddRange(new ToolStripItem[] { _mnuToaNhaPhong, _mnuSinhVien, _mnuDichVu });
-
-        var mnuNghiepVu = new ToolStripMenuItem("Nghiệp vụ");
-        _mnuHopDong = new ToolStripMenuItem("Hợp đồng lưu trú", null, (_, _) => MoFormCon("frm020_nv_hop_dong", "Quản lý Hợp đồng lưu trú"));
-        _mnuViPham = new ToolStripMenuItem("Vi phạm kỷ luật & Sự cố", null, (_, _) => MoFormCon("frm021_nv_vi_pham_su_co", "Quản lý Vi phạm & Sự cố"));
-        _mnuDienNuoc = new ToolStripMenuItem("Chốt chỉ số điện nước", null, (_, _) => MoFormCon("frm022_nv_chot_dien_nuoc", "Chốt chỉ số điện nước theo kỳ"));
-        _mnuHoaDon = new ToolStripMenuItem("Hóa đơn & Thu tiền", null, (_, _) => MoFormCon("frm023_nv_hoa_don_thu_tien", "Quản lý Hóa đơn & Thu tiền"));
-        mnuNghiepVu.DropDownItems.AddRange(new ToolStripItem[] { _mnuHopDong, _mnuViPham, new ToolStripSeparator(), _mnuDienNuoc, _mnuHoaDon });
-
-        var mnuBaoCao = new ToolStripMenuItem("Báo cáo & Thống kê");
-        _mnuBcLuuTru = new ToolStripMenuItem("Báo cáo lưu trú & Tỷ lệ lấp đầy", null, (_, _) => MoFormCon("frm030_bc_luu_tru_lap_day", "Báo cáo Lưu trú & Tỷ lệ lấp đầy"));
-        _mnuBcDoanhThu = new ToolStripMenuItem("Báo cáo doanh thu & Công nợ", null, (_, _) => MoFormCon("frm031_bc_doanh_thu_cong_no", "Báo cáo Doanh thu & Công nợ"));
-        _mnuDashboard = new ToolStripMenuItem("Dashboard tổng hợp", null, (_, _) => MoFormCon("frm032_bc_dashboard_tong_hop", "Dashboard Tổng hợp"));
-        mnuBaoCao.DropDownItems.AddRange(new ToolStripItem[] { _mnuBcLuuTru, _mnuBcDoanhThu, new ToolStripSeparator(), _mnuDashboard });
-
-        _menuStrip.Items.AddRange(new ToolStripItem[] { mnuHeThong, mnuDanhMuc, mnuNghiepVu, mnuBaoCao });
-        MainMenuStrip = _menuStrip;
-
-        // 2. Header Panel
-        _headerPanel = new Panel
+        var brandPanel = new Panel
         {
             Dock = DockStyle.Top,
-            Height = 48,
-            BackColor = Color.FromArgb(30, 58, 138),
-            Padding = new Padding(16, 0, 16, 0)
+            Height = 60,
+            BackColor = Color.FromArgb(15, 23, 42),
+            Padding = new Padding(16, 10, 12, 10)
         };
-        _lblTitle = new Label
+        var brandAccent = new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = SidebarHover };
+        var lblBrand = new Label
         {
-            Text = "HỆ THỐNG QUẢN LÝ KÝ TÚC XÁ",
-            ForeColor = Color.White,
-            Font = new Font("Segoe UI", 12F, FontStyle.Bold),
+            Text = "QUẢN LÝ KÝ TÚC XÁ",
+            ForeColor = SidebarText,
+            Font = new Font("Segoe UI", 10.5F, FontStyle.Bold),
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft
         };
-        _headerPanel.Controls.Add(_lblTitle);
+        brandPanel.Controls.Add(lblBrand);
+        brandPanel.Controls.Add(brandAccent);
+
+        var navStack = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            AutoScroll = true,
+            Padding = new Padding(0, DesignTokens.Space2, 0, DesignTokens.Space4)
+        };
+
+        AddGroupHeader(navStack, "HỆ THỐNG");
+        _btnDangNhap = AddNavButton(navStack, "Đăng nhập / Đổi tài khoản", "frm000_dang_nhap", "Đăng nhập hệ thống");
+        _btnNguoiDung = AddNavButton(navStack, "Quản lý người dùng", "frm010_dm_nguoi_dung", "Quản lý người dùng");
+
+        AddGroupHeader(navStack, "DANH MỤC");
+        _btnToaNhaPhong = AddNavButton(navStack, "Tòa nhà & Phòng ở", "frm011_dm_toa_nha_phong", "Danh mục Tòa nhà & Phòng ở");
+        _btnSinhVien = AddNavButton(navStack, "Hồ sơ Sinh viên", "frm012_dm_sinh_vien", "Danh mục Sinh viên");
+        _btnDichVu = AddNavButton(navStack, "Dịch vụ & Biểu giá", "frm013_dm_dich_vu_bieu_gia", "Danh mục Dịch vụ & Biểu giá");
+
+        AddGroupHeader(navStack, "NGHIỆP VỤ");
+        _btnHopDong = AddNavButton(navStack, "Hợp đồng lưu trú", "frm020_nv_hop_dong", "Quản lý Hợp đồng lưu trú");
+        _btnViPham = AddNavButton(navStack, "Vi phạm & Sự cố", "frm021_nv_vi_pham_su_co", "Quản lý Vi phạm & Sự cố");
+        _btnDienNuoc = AddNavButton(navStack, "Chốt chỉ số điện nước", "frm022_nv_chot_dien_nuoc", "Chốt chỉ số điện nước theo kỳ");
+        _btnHoaDon = AddNavButton(navStack, "Hóa đơn & Thu tiền", "frm023_nv_hoa_don_thu_tien", "Quản lý Hóa đơn & Thu tiền");
+
+        AddGroupHeader(navStack, "BÁO CÁO & THỐNG KÊ");
+        _btnDashboard = AddNavButton(navStack, "Dashboard tổng hợp", "frm032_bc_dashboard_tong_hop", "Dashboard Tổng hợp");
+        _btnBcLuuTru = AddNavButton(navStack, "Lưu trú & Lấp đầy", "frm030_bc_luu_tru_lap_day", "Báo cáo Lưu trú & Tỷ lệ lấp đầy");
+        _btnBcDoanhThu = AddNavButton(navStack, "Doanh thu & Công nợ", "frm031_bc_doanh_thu_cong_no", "Báo cáo Doanh thu & Công nợ");
+
+        _sidebarPanel.Controls.Add(navStack);
+        _sidebarPanel.Controls.Add(brandPanel);
+
+        // 2. Topbar (Height = 52)
+        _topbarPanel = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 52,
+            BackColor = DesignTokens.Surface,
+            Padding = new Padding(DesignTokens.Space4, 0, DesignTokens.Space4, 0)
+        };
+        var topbarDivider = new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = DesignTokens.BorderSubtle };
+
+        _lblPageTitle = new Label
+        {
+            Text = "ĐĂNG NHẬP HỆ THỐNG",
+            Font = DesignTokens.FontPageTitle,
+            ForeColor = DesignTokens.TextHeading,
+            Dock = DockStyle.Left,
+            Width = 420,
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+
+        var rightControls = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Right,
+            AutoSize = true,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Padding = new Padding(0, 9, 0, 0)
+        };
+
+        _lblUserBadge = new Label
+        {
+            AutoSize = true,
+            BackColor = DesignTokens.MutedSurface,
+            ForeColor = DesignTokens.TextSecondary,
+            Font = DesignTokens.FontCaptionBold,
+            Padding = new Padding(10, 6, 10, 6),
+            Margin = new Padding(0, 2, DesignTokens.Space2, 0),
+            Text = "Chưa đăng nhập"
+        };
+
+        _btnLogout = UiComponentFactory.CreateSecondaryButton("Đăng xuất", 92, 30);
+        _btnLogout.Visible = false;
+        _btnLogout.Click += (_, _) => HandleLogout();
+
+        rightControls.Controls.Add(_lblUserBadge);
+        rightControls.Controls.Add(_btnLogout);
+
+        _topbarPanel.Controls.Add(rightControls);
+        _topbarPanel.Controls.Add(_lblPageTitle);
+        _topbarPanel.Controls.Add(topbarDivider);
 
         // 3. Content Panel
         _contentPanel = new Panel
         {
             Dock = DockStyle.Fill,
-            BackColor = Color.FromArgb(245, 247, 250),
-            Padding = new Padding(12)
+            BackColor = DesignTokens.Canvas,
+            Padding = new Padding(DesignTokens.Space2)
         };
 
         // 4. StatusStrip
-        _statusStrip = new StatusStrip { BackColor = Color.White };
+        _statusStrip = new StatusStrip
+        {
+            BackColor = DesignTokens.Surface,
+            SizingGrip = false
+        };
         _lblUserStatus = new ToolStripStatusLabel("Người dùng: Chưa đăng nhập");
-        _lblRoleStatus = new ToolStripStatusLabel("Vai trò: Chưa xác định") { BorderSides = ToolStripStatusLabelBorderSides.Left };
+        _lblRoleStatus = new ToolStripStatusLabel("Vai trò: Chưa xác định")
+        {
+            BorderSides = ToolStripStatusLabelBorderSides.Left
+        };
         _lblDateStatus = new ToolStripStatusLabel($"Ngày: {DateTime.Today:dd/MM/yyyy}")
         {
             Spring = true,
@@ -126,14 +206,43 @@ public class frm001_main_shell : Form
         };
         _statusStrip.Items.AddRange(new ToolStripItem[] { _lblUserStatus, _lblRoleStatus, _lblDateStatus });
 
-        Controls.Add(_contentPanel);
-        Controls.Add(_headerPanel);
-        Controls.Add(_menuStrip);
+        // 5. Right container (Topbar + Content)
+        var mainContainer = new Panel { Dock = DockStyle.Fill, BackColor = DesignTokens.Canvas };
+        mainContainer.Controls.Add(_contentPanel);
+        mainContainer.Controls.Add(_topbarPanel);
+
+        Controls.Add(mainContainer);
+        Controls.Add(_sidebarPanel);
         Controls.Add(_statusStrip);
     }
 
+    private static void AddGroupHeader(FlowLayoutPanel stack, string title)
+    {
+        var lbl = new Label
+        {
+            Text = title,
+            Width = 212,
+            Height = 26,
+            ForeColor = SidebarGroupText,
+            Font = new Font("Segoe UI", 8F, FontStyle.Bold),
+            Padding = new Padding(16, 8, 8, 2),
+            Margin = new Padding(0, 6, 0, 2)
+        };
+        stack.Controls.Add(lbl);
+    }
+
+    private SidebarNavButton AddNavButton(FlowLayoutPanel stack, string text, string formClassName, string pageTitle)
+    {
+        var btn = new SidebarNavButton(text, formClassName, pageTitle);
+        btn.Click += (_, _) => MoFormCon(formClassName, pageTitle);
+        _navButtons.Add(btn);
+        stack.Controls.Add(btn);
+        return btn;
+    }
+
     /// <summary>
-    /// Áp dụng phân quyền hiển thị menu theo vai trò người dùng sau khi đăng nhập.
+    /// Áp dụng phân quyền hiển thị Sidebar theo 3 vai trò sau khi đăng nhập (RBAC A 1.1).
+    /// Khi chưa đăng nhập, khóa toàn bộ chức năng nghiệp vụ.
     /// </summary>
     public void ApDungPhanQuyen(NguoiDung? nguoiDung)
     {
@@ -141,14 +250,26 @@ public class frm001_main_shell : Form
 
         if (nguoiDung is null)
         {
-            _lblUserStatus.Text = "Người dùng: Chưa đăng nhập (Chế độ khung)";
-            _lblRoleStatus.Text = "Vai trò: Khách";
-            DatTrangThaiMenu(admin: true, quanLyPhong: true, keToan: true);
+            _lblUserBadge.Text = "Chưa đăng nhập";
+            _lblUserBadge.BackColor = DesignTokens.MutedSurface;
+            _lblUserBadge.ForeColor = DesignTokens.TextSecondary;
+            _btnLogout.Visible = false;
+
+            _lblUserStatus.Text = "Người dùng: Chưa đăng nhập";
+            _lblRoleStatus.Text = "Vai trò: Chưa xác định";
+
+            DatTrangThaiMenu(admin: false, quanLyPhong: false, keToan: false);
             return;
         }
 
+        var roleText = DisplayTextFormatter.FormatVaiTro(nguoiDung.LoaiVaiTro);
+        _lblUserBadge.Text = $"{nguoiDung.HoTen} • {roleText}";
+        _lblUserBadge.BackColor = DesignTokens.PrimarySoft;
+        _lblUserBadge.ForeColor = DesignTokens.TextHeading;
+        _btnLogout.Visible = true;
+
         _lblUserStatus.Text = $"Người dùng: {nguoiDung.HoTen} ({nguoiDung.TenDangNhap})";
-        _lblRoleStatus.Text = $"Vai trò: {nguoiDung.LoaiVaiTro}";
+        _lblRoleStatus.Text = $"Vai trò: {roleText}";
 
         switch (nguoiDung.LoaiVaiTro)
         {
@@ -165,23 +286,38 @@ public class frm001_main_shell : Form
                 DatTrangThaiMenu(admin: false, quanLyPhong: false, keToan: false);
                 break;
         }
+
+        // Sau khi đăng nhập thành công từ màn hình đăng nhập, tự động chuyển vào Dashboard tổng hợp
+        if (string.Equals(_activeFormName, "frm000_dang_nhap", StringComparison.OrdinalIgnoreCase))
+        {
+            MoFormCon("frm032_bc_dashboard_tong_hop", "Dashboard Tổng hợp");
+        }
     }
 
     private void DatTrangThaiMenu(bool admin, bool quanLyPhong, bool keToan)
     {
-        _mnuNguoiDung.Enabled = admin;
+        _btnDangNhap.Enabled = true;
+        _btnNguoiDung.Enabled = admin;
 
-        _mnuToaNhaPhong.Enabled = admin || quanLyPhong;
-        _mnuSinhVien.Enabled = admin || quanLyPhong;
-        _mnuHopDong.Enabled = admin || quanLyPhong;
-        _mnuViPham.Enabled = admin || quanLyPhong;
-        _mnuBcLuuTru.Enabled = admin || quanLyPhong;
+        _btnToaNhaPhong.Enabled = admin || quanLyPhong;
+        _btnSinhVien.Enabled = admin || quanLyPhong;
+        _btnHopDong.Enabled = admin || quanLyPhong;
+        _btnViPham.Enabled = admin || quanLyPhong;
+        _btnBcLuuTru.Enabled = admin || quanLyPhong;
 
-        _mnuDichVu.Enabled = admin || keToan;
-        _mnuDienNuoc.Enabled = admin || keToan;
-        _mnuHoaDon.Enabled = admin || keToan;
-        _mnuBcDoanhThu.Enabled = admin || keToan;
-        _mnuDashboard.Enabled = admin || quanLyPhong || keToan;
+        _btnDichVu.Enabled = admin || keToan;
+        _btnDienNuoc.Enabled = admin || keToan;
+        _btnHoaDon.Enabled = admin || keToan;
+        _btnBcDoanhThu.Enabled = admin || keToan;
+        _btnDashboard.Enabled = admin || quanLyPhong || keToan;
+    }
+
+    private void HandleLogout()
+    {
+        var authService = _serviceProvider.GetService<AuthService>();
+        authService?.Logout();
+        ApDungPhanQuyen(null);
+        MoFormCon("frm000_dang_nhap", "Đăng nhập hệ thống");
     }
 
     public void MoFormCon(string formClassName, string tieuDe)
@@ -195,7 +331,7 @@ public class frm001_main_shell : Form
         if (formType is null)
         {
             MessageBox.Show(
-                $"Chức năng '{tieuDe}' ({formClassName}) đang được phát triển ở giai đoạn tiếp theo.",
+                $"Chức năng '{tieuDe}' ({formClassName}) chưa sẵn sàng.",
                 "Thông báo",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
@@ -215,7 +351,9 @@ public class frm001_main_shell : Form
         }
 
         _activeChildForm = formInstance;
-        _lblTitle.Text = tieuDe.ToUpperInvariant();
+        _activeFormName = formClassName;
+        _lblPageTitle.Text = tieuDe;
+        CapNhatActiveSidebar(formClassName);
 
         _contentPanel.Controls.Clear();
         formInstance.TopLevel = false;
@@ -225,19 +363,82 @@ public class frm001_main_shell : Form
         formInstance.Show();
     }
 
-    private void HienThiManHinhChao()
+    private void CapNhatActiveSidebar(string formClassName)
     {
-        _contentPanel.Controls.Clear();
-
-        var lblWelcome = new Label
+        foreach (var btn in _navButtons)
         {
-            Text = "CHÀO MỪNG ĐẾN VỚI HỆ THỐNG QUẢN LÝ KÝ TÚC XÁ\n\nChọn chức năng trên thanh menu để bắt đầu làm việc.",
-            Font = new Font("Segoe UI", 13F, FontStyle.Regular),
-            ForeColor = Color.FromArgb(55, 65, 81),
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleCenter
-        };
+            btn.SetActive(btn.FormClassName.Equals(formClassName, StringComparison.OrdinalIgnoreCase));
+        }
+    }
 
-        _contentPanel.Controls.Add(lblWelcome);
+    private sealed class SidebarNavButton : Button
+    {
+        private bool _isActive;
+        public string FormClassName { get; }
+
+        public SidebarNavButton(string text, string formClassName, string pageTitle)
+        {
+            FormClassName = formClassName;
+            Text = text;
+            Tag = pageTitle;
+            Width = 228;
+            Height = 36;
+            FlatStyle = FlatStyle.Flat;
+            TextAlign = ContentAlignment.MiddleLeft;
+            Padding = new Padding(16, 0, 8, 0);
+            Margin = new Padding(0, 1, 0, 1);
+            Font = DesignTokens.FontBody;
+            BackColor = SidebarBg;
+            ForeColor = SidebarText;
+            Cursor = Cursors.Hand;
+            UseVisualStyleBackColor = false;
+            FlatAppearance.BorderSize = 0;
+            FlatAppearance.MouseOverBackColor = SidebarHover;
+            FlatAppearance.MouseDownBackColor = SidebarActive;
+
+            EnabledChanged += (_, _) => RefreshVisual();
+        }
+
+        public void SetActive(bool active)
+        {
+            _isActive = active;
+            RefreshVisual();
+        }
+
+        private void RefreshVisual()
+        {
+            if (!Enabled)
+            {
+                BackColor = SidebarBg;
+                ForeColor = SidebarDisabled;
+                Cursor = Cursors.Default;
+                Font = DesignTokens.FontBody;
+            }
+            else if (_isActive)
+            {
+                BackColor = SidebarActive;
+                ForeColor = SidebarText;
+                Cursor = Cursors.Hand;
+                Font = DesignTokens.FontBodyBold;
+            }
+            else
+            {
+                BackColor = SidebarBg;
+                ForeColor = SidebarText;
+                Cursor = Cursors.Hand;
+                Font = DesignTokens.FontBody;
+            }
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs pevent)
+        {
+            base.OnPaint(pevent);
+            if (_isActive && Enabled)
+            {
+                using var accent = new SolidBrush(SidebarAccent);
+                pevent.Graphics.FillRectangle(accent, 0, 0, 4, Height);
+            }
+        }
     }
 }
