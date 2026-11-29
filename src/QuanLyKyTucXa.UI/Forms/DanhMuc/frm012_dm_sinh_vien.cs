@@ -1,5 +1,6 @@
 using QuanLyKyTucXa.BLL.Services;
 using QuanLyKyTucXa.Domain.Exceptions;
+using QuanLyKyTucXa.UI.Theme;
 
 namespace QuanLyKyTucXa.UI.Forms.DanhMuc;
 
@@ -11,12 +12,16 @@ public class frm012_dm_sinh_vien : Form
     private readonly StudentService _studentService;
     private int? _selectedStudentId;
 
+    private ErrorProvider _errorProvider = null!;
+
     // Filter controls
     private TextBox _txtKeyword = null!;
     private TextBox _txtFilterKhoa = null!;
     private ComboBox _cboFilterGioiTinh = null!;
     private ComboBox _cboFilterChinhSach = null!;
+    private Label _lblSummary = null!;
     private DataGridView _dgvStudents = null!;
+    private Label _lblEmpty = null!;
 
     // Detail controls
     private TextBox _txtMaSv = null!;
@@ -31,6 +36,9 @@ public class frm012_dm_sinh_vien : Form
     private TextBox _txtQueQuan = null!;
     private CheckBox _chkChinhSach = null!;
 
+    private Button _btnUpdate = null!;
+    private Button _btnDelete = null!;
+
     public frm012_dm_sinh_vien(StudentService studentService)
     {
         _studentService = studentService ?? throw new ArgumentNullException(nameof(studentService));
@@ -40,31 +48,67 @@ public class frm012_dm_sinh_vien : Form
 
     private void InitializeLayout()
     {
-        Text = "Quản lý hồ sơ Sinh viên";
-        BackColor = Color.FromArgb(245, 247, 250);
-        Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
+        UiComponentFactory.ApplyFormDefaults(this, "Quản lý hồ sơ Sinh viên");
+        _errorProvider = UiComponentFactory.CreateErrorProvider(this);
 
-        // 1. Filter Bar
-        var pnlFilter = new Panel { Dock = DockStyle.Top, Height = 52, BackColor = Color.White, Padding = new Padding(10) };
-        pnlFilter.Controls.Add(new Label { Text = "Từ khóa:", Location = new Point(10, 15), AutoSize = true });
-        _txtKeyword = new TextBox { Location = new Point(72, 12), Width = 175 };
+        // 1. Filter Bar (FlowLayoutPanel — không tràn ngang ở 1024x680)
+        var pnlFilter = UiComponentFactory.CreateFilterFlowBar();
 
-        pnlFilter.Controls.Add(new Label { Text = "Khoa:", Location = new Point(258, 15), AutoSize = true });
-        _txtFilterKhoa = new TextBox { Location = new Point(302, 12), Width = 120 };
+        pnlFilter.Controls.Add(UiComponentFactory.CreateFilterLabel("Từ khóa:"));
+        _txtKeyword = new TextBox
+        {
+            Width = 180,
+            Margin = new Padding(0, DesignTokens.Space2, DesignTokens.Space2, DesignTokens.Space2),
+            PlaceholderText = "Mã SV, họ tên, CCCD..."
+        };
+        _txtKeyword.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true;
+                TaiDanhSachSinhVien();
+            }
+        };
+        pnlFilter.Controls.Add(_txtKeyword);
 
-        pnlFilter.Controls.Add(new Label { Text = "Giới tính:", Location = new Point(432, 15), AutoSize = true });
-        _cboFilterGioiTinh = new ComboBox { Location = new Point(496, 12), Width = 90, DropDownStyle = ComboBoxStyle.DropDownList };
-        _cboFilterGioiTinh.Items.AddRange(new object[] { "-- Tất cả --", "Nam", "Nữ" });
+        pnlFilter.Controls.Add(UiComponentFactory.CreateFilterLabel("Khoa:"));
+        _txtFilterKhoa = new TextBox
+        {
+            Width = 120,
+            Margin = new Padding(0, DesignTokens.Space2, DesignTokens.Space2, DesignTokens.Space2),
+            PlaceholderText = "CNTT, KT..."
+        };
+        pnlFilter.Controls.Add(_txtFilterKhoa);
+
+        pnlFilter.Controls.Add(UiComponentFactory.CreateFilterLabel("Giới tính:"));
+        _cboFilterGioiTinh = new ComboBox
+        {
+            Width = 100,
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Margin = new Padding(0, DesignTokens.Space2, DesignTokens.Space2, DesignTokens.Space2)
+        };
+        _cboFilterGioiTinh.Items.AddRange(new object[] { "Tất cả", "Nam", "Nữ" });
         _cboFilterGioiTinh.SelectedIndex = 0;
+        pnlFilter.Controls.Add(_cboFilterGioiTinh);
 
-        pnlFilter.Controls.Add(new Label { Text = "Chính sách:", Location = new Point(596, 15), AutoSize = true });
-        _cboFilterChinhSach = new ComboBox { Location = new Point(674, 12), Width = 105, DropDownStyle = ComboBoxStyle.DropDownList };
-        _cboFilterChinhSach.Items.AddRange(new object[] { "-- Tất cả --", "Có", "Không" });
+        pnlFilter.Controls.Add(UiComponentFactory.CreateFilterLabel("Chính sách:"));
+        _cboFilterChinhSach = new ComboBox
+        {
+            Width = 105,
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Margin = new Padding(0, DesignTokens.Space2, DesignTokens.Space3, DesignTokens.Space2)
+        };
+        _cboFilterChinhSach.Items.AddRange(new object[] { "Tất cả", "Có", "Không" });
         _cboFilterChinhSach.SelectedIndex = 0;
+        pnlFilter.Controls.Add(_cboFilterChinhSach);
 
-        var btnFilter = CreateButton("Lọc", new Point(788, 11), 65, Color.FromArgb(30, 58, 138));
+        var btnFilter = UiComponentFactory.CreatePrimaryButton("Lọc", width: 76, height: DesignTokens.ButtonHeightSm);
+        btnFilter.Margin = new Padding(0, DesignTokens.Space2 - 2, DesignTokens.Space2, DesignTokens.Space2);
         btnFilter.Click += (_, _) => TaiDanhSachSinhVien();
-        var btnClear = CreateButton("Xóa lọc", new Point(860, 11), 75, Color.FromArgb(107, 114, 128));
+        pnlFilter.Controls.Add(btnFilter);
+
+        var btnClear = UiComponentFactory.CreateSecondaryButton("Xóa lọc", width: 84, height: DesignTokens.ButtonHeightSm);
+        btnClear.Margin = new Padding(0, DesignTokens.Space2 - 2, 0, DesignTokens.Space2);
         btnClear.Click += (_, _) =>
         {
             _txtKeyword.Clear();
@@ -73,43 +117,61 @@ public class frm012_dm_sinh_vien : Form
             _cboFilterChinhSach.SelectedIndex = 0;
             TaiDanhSachSinhVien();
         };
+        pnlFilter.Controls.Add(btnClear);
 
-        pnlFilter.Controls.AddRange(new Control[]
+        // 2. Detail Panel (Right Card)
+        var pnlDetailWrapper = new Panel
         {
-            _txtKeyword, _txtFilterKhoa, _cboFilterGioiTinh, _cboFilterChinhSach, btnFilter, btnClear
-        });
+            Dock = DockStyle.Right,
+            Width = 368,
+            Padding = new Padding(DesignTokens.Space3, DesignTokens.Space3, 0, 0)
+        };
 
-        // 2. Detail Panel (Right)
-        var pnlDetail = new Panel { Dock = DockStyle.Right, Width = 350, BackColor = Color.White, AutoScroll = true, Padding = new Padding(14) };
+        var pnlDetail = UiComponentFactory.CreateCardPanel(new Padding(DesignTokens.Space4));
+        pnlDetail.Dock = DockStyle.Fill;
+        pnlDetail.AutoScroll = true;
+
         pnlDetail.Controls.Add(new Label
         {
-            Text = "THÔNG TIN SINH VIÊN",
-            Font = new Font("Segoe UI", 10.5F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(30, 58, 138),
-            Location = new Point(14, 12),
+            Text = "Thông tin sinh viên",
+            Font = DesignTokens.FontSection,
+            ForeColor = DesignTokens.TextHeading,
+            Location = new Point(16, 12),
             AutoSize = true
         });
 
-        int y = 42;
-        _txtMaSv = AddField(pnlDetail, "Mã sinh viên (*):", ref y);
-        _txtHoTen = AddField(pnlDetail, "Họ và tên (*):", ref y);
+        int y = 44;
+        _txtMaSv = AddField(pnlDetail, "Mã sinh viên (*)", ref y, "Ví dụ: SV2024001");
+        _txtHoTen = AddField(pnlDetail, "Họ và tên (*)", ref y, "Nhập họ tên đầy đủ");
 
-        pnlDetail.Controls.Add(new Label { Text = "Ngày sinh (*):", Location = new Point(14, y), AutoSize = true });
+        pnlDetail.Controls.Add(new Label
+        {
+            Text = "Ngày sinh (*)",
+            Font = DesignTokens.FontBodyBold,
+            Location = new Point(16, y),
+            AutoSize = true
+        });
         _dtpNgaySinh = new DateTimePicker
         {
-            Location = new Point(14, y + 20),
-            Width = 155,
+            Location = new Point(16, y + 20),
+            Width = 152,
             Format = DateTimePickerFormat.Custom,
             CustomFormat = "dd/MM/yyyy",
             Value = new DateTime(2004, 1, 1)
         };
         pnlDetail.Controls.Add(_dtpNgaySinh);
 
-        pnlDetail.Controls.Add(new Label { Text = "Giới tính (*):", Location = new Point(182, y), AutoSize = true });
+        pnlDetail.Controls.Add(new Label
+        {
+            Text = "Giới tính (*)",
+            Font = DesignTokens.FontBodyBold,
+            Location = new Point(180, y),
+            AutoSize = true
+        });
         _cboGioiTinh = new ComboBox
         {
-            Location = new Point(182, y + 20),
-            Width = 138,
+            Location = new Point(180, y + 20),
+            Width = 140,
             DropDownStyle = ComboBoxStyle.DropDownList
         };
         _cboGioiTinh.Items.AddRange(new object[] { "Nam", "Nữ" });
@@ -117,54 +179,71 @@ public class frm012_dm_sinh_vien : Form
         pnlDetail.Controls.Add(_cboGioiTinh);
         y += 52;
 
-        _txtCccd = AddField(pnlDetail, "Số CCCD (*):", ref y);
-        _txtSdt = AddField(pnlDetail, "Số điện thoại:", ref y);
-        _txtEmail = AddField(pnlDetail, "Email:", ref y);
-        _txtKhoa = AddField(pnlDetail, "Khoa / Viện:", ref y);
-        _txtLop = AddField(pnlDetail, "Lớp:", ref y);
-        _txtQueQuan = AddField(pnlDetail, "Quê quán:", ref y);
+        _txtCccd = AddField(pnlDetail, "Số CCCD (*)", ref y, "12 chữ số");
+        _txtSdt = AddField(pnlDetail, "Số điện thoại", ref y, "10 chữ số");
+        _txtEmail = AddField(pnlDetail, "Email", ref y, "sinhvien@edu.vn");
+        _txtKhoa = AddField(pnlDetail, "Khoa / Viện", ref y, "Ví dụ: Công nghệ thông tin");
+        _txtLop = AddField(pnlDetail, "Lớp", ref y, "Ví dụ: D22CNTT01");
+        _txtQueQuan = AddField(pnlDetail, "Quê quán", ref y, "Tỉnh / Thành phố");
 
         _chkChinhSach = new CheckBox
         {
             Text = "Sinh viên diện chính sách (miễn giảm)",
-            Location = new Point(14, y),
+            ForeColor = DesignTokens.TextPrimary,
+            Location = new Point(16, y),
             AutoSize = true
         };
         pnlDetail.Controls.Add(_chkChinhSach);
-        y += 32;
+        y += 34;
 
-        var btnNew = CreateButton("Làm mới", new Point(14, y), 74, Color.FromArgb(107, 114, 128));
-        btnNew.Click += (_, _) => XoaFormChiTiet();
-        var btnAdd = CreateButton("Thêm", new Point(94, y), 74, Color.FromArgb(22, 163, 74));
+        // Action Hierarchy: 1 Primary (Thêm mới), Secondary (Cập nhật / Làm mới), DangerOutline (Xóa)
+        var btnAdd = UiComponentFactory.CreatePrimaryButton("Thêm mới", width: 148);
+        btnAdd.Location = new Point(16, y);
         btnAdd.Click += (_, _) => ThemSinhVien();
-        var btnUpdate = CreateButton("Cập nhật", new Point(174, y), 78, Color.FromArgb(30, 58, 138));
-        btnUpdate.Click += (_, _) => CapNhatSinhVien();
-        var btnDelete = CreateButton("Xóa", new Point(258, y), 62, Color.FromArgb(220, 38, 38));
-        btnDelete.Click += (_, _) => XoaSinhVien();
 
-        pnlDetail.Controls.AddRange(new Control[] { btnNew, btnAdd, btnUpdate, btnDelete });
+        var btnNew = UiComponentFactory.CreateSecondaryButton("Làm mới", width: 148);
+        btnNew.Location = new Point(172, y);
+        btnNew.Click += (_, _) => XoaFormChiTiet();
+        y += 42;
 
-        // 3. DataGridView
-        _dgvStudents = new DataGridView
+        _btnUpdate = UiComponentFactory.CreateSecondaryButton("Cập nhật", width: 148);
+        _btnUpdate.Location = new Point(16, y);
+        _btnUpdate.Enabled = false;
+        _btnUpdate.Click += (_, _) => CapNhatSinhVien();
+
+        _btnDelete = UiComponentFactory.CreateDangerOutlineButton("Xóa hồ sơ", width: 148);
+        _btnDelete.Location = new Point(172, y);
+        _btnDelete.Enabled = false;
+        _btnDelete.Click += (_, _) => XoaSinhVien();
+
+        pnlDetail.Controls.AddRange(new Control[] { btnAdd, btnNew, _btnUpdate, _btnDelete });
+        pnlDetailWrapper.Controls.Add(pnlDetail);
+
+        // 3. Left Grid + Summary + Empty State
+        var pnlLeftWrapper = new Panel
         {
             Dock = DockStyle.Fill,
-            BackgroundColor = Color.White,
-            BorderStyle = BorderStyle.None,
-            ReadOnly = true,
-            AllowUserToAddRows = false,
-            AllowUserToDeleteRows = false,
-            MultiSelect = false,
-            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells,
-            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
-            ScrollBars = ScrollBars.Both,
-            RowHeadersVisible = false
+            Padding = new Padding(0, DesignTokens.Space3, 0, 0)
         };
-        _dgvStudents.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
-        _dgvStudents.SelectionChanged += (_, _) => HienThiDongDangChon();
 
-        Controls.Add(_dgvStudents);
-        Controls.Add(pnlDetail);
+        var pnlSummary = UiComponentFactory.CreateSummaryBanner(out _lblSummary);
+        _lblSummary.Text = "Tổng hồ sơ sinh viên: 0";
+
+        var pnlGridCard = UiComponentFactory.CreateCardPanel(new Padding(1));
+        pnlGridCard.Dock = DockStyle.Fill;
+
+        _dgvStudents = UiComponentFactory.CreateDataGridView(DataGridViewAutoSizeColumnsMode.DisplayedCells);
+        _dgvStudents.SelectionChanged += (_, _) => HienThiDongDangChon();
+        pnlGridCard.Controls.Add(_dgvStudents);
+        _lblEmpty = UiComponentFactory.CreateEmptyStateOverlay(pnlGridCard, "Không tìm thấy hồ sơ sinh viên nào phù hợp.");
+
+        var spacer = new Panel { Dock = DockStyle.Top, Height = DesignTokens.Space2, BackColor = Color.Transparent };
+        pnlLeftWrapper.Controls.Add(pnlGridCard);
+        pnlLeftWrapper.Controls.Add(spacer);
+        pnlLeftWrapper.Controls.Add(pnlSummary);
+
+        Controls.Add(pnlLeftWrapper);
+        Controls.Add(pnlDetailWrapper);
         Controls.Add(pnlFilter);
     }
 
@@ -184,8 +263,8 @@ public class frm012_dm_sinh_vien : Form
             s.Id,
             s.MaSinhVien,
             s.HoTen,
-            NgaySinh = s.NgaySinh.ToString("dd/MM/yyyy"),
-            s.GioiTinh,
+            s.NgaySinh,
+            GioiTinh = DisplayTextFormatter.FormatGioiTinhQuyDinh(s.GioiTinh),
             s.Cccd,
             s.SoDienThoai,
             s.Email,
@@ -193,24 +272,18 @@ public class frm012_dm_sinh_vien : Form
             s.Lop,
             s.QueQuan,
             ChinhSach = s.DienChinhSach ? "Có" : "Không",
-            s.DienChinhSach,
-            NgaySinhRaw = s.NgaySinh
+            s.DienChinhSach
         }).ToList();
 
-        if (_dgvStudents.Columns["DienChinhSach"] is not null) _dgvStudents.Columns["DienChinhSach"].Visible = false;
-        if (_dgvStudents.Columns["NgaySinhRaw"] is not null) _dgvStudents.Columns["NgaySinhRaw"].Visible = false;
+        if (_dgvStudents.Columns["DienChinhSach"] is not null)
+            _dgvStudents.Columns["DienChinhSach"].Visible = false;
 
-        DinhDangCotSinhVien();
-    }
-
-    private void DinhDangCotSinhVien()
-    {
-        var headers = new Dictionary<string, string>
+        UiComponentFactory.ConfigureNumberColumn(_dgvStudents, "Id", "ID", "0");
+        UiComponentFactory.ConfigureDateColumn(_dgvStudents, "NgaySinh", "Ngày sinh");
+        UiComponentFactory.SetHeaderTexts(_dgvStudents, new Dictionary<string, string>
         {
-            ["Id"] = "ID",
             ["MaSinhVien"] = "Mã SV",
             ["HoTen"] = "Họ và tên",
-            ["NgaySinh"] = "Ngày sinh",
             ["GioiTinh"] = "Giới tính",
             ["Cccd"] = "CCCD",
             ["SoDienThoai"] = "Điện thoại",
@@ -219,25 +292,34 @@ public class frm012_dm_sinh_vien : Form
             ["Lop"] = "Lớp",
             ["QueQuan"] = "Quê quán",
             ["ChinhSach"] = "Chính sách"
-        };
+        });
 
-        foreach (var (colName, headerText) in headers)
+        var policyCount = students.Count(s => s.DienChinhSach);
+        _lblSummary.Text = $"Tổng hồ sơ sinh viên: {students.Count}   •   Diện chính sách: {policyCount}";
+        UiComponentFactory.ToggleEmptyState(_dgvStudents, _lblEmpty);
+
+        if (_dgvStudents.Rows.Count == 0)
         {
-            if (_dgvStudents.Columns[colName] is DataGridViewColumn col)
-                col.HeaderText = headerText;
+            _btnUpdate.Enabled = false;
+            _btnDelete.Enabled = false;
         }
     }
 
     private void HienThiDongDangChon()
     {
         if (_dgvStudents.CurrentRow is null)
+        {
+            _btnUpdate.Enabled = false;
+            _btnDelete.Enabled = false;
             return;
+        }
 
+        _errorProvider.Clear();
         _selectedStudentId = Convert.ToInt32(_dgvStudents.CurrentRow.Cells["Id"].Value);
         _txtMaSv.Text = Convert.ToString(_dgvStudents.CurrentRow.Cells["MaSinhVien"].Value) ?? string.Empty;
         _txtMaSv.ReadOnly = true;
         _txtHoTen.Text = Convert.ToString(_dgvStudents.CurrentRow.Cells["HoTen"].Value) ?? string.Empty;
-        _dtpNgaySinh.Value = Convert.ToDateTime(_dgvStudents.CurrentRow.Cells["NgaySinhRaw"].Value);
+        _dtpNgaySinh.Value = Convert.ToDateTime(_dgvStudents.CurrentRow.Cells["NgaySinh"].Value);
         var gt = Convert.ToString(_dgvStudents.CurrentRow.Cells["GioiTinh"].Value) ?? "Nam";
         _cboGioiTinh.SelectedItem = gt.Equals("Nu", StringComparison.OrdinalIgnoreCase) ? "Nữ" : gt;
         _txtCccd.Text = Convert.ToString(_dgvStudents.CurrentRow.Cells["Cccd"].Value) ?? string.Empty;
@@ -247,10 +329,14 @@ public class frm012_dm_sinh_vien : Form
         _txtLop.Text = Convert.ToString(_dgvStudents.CurrentRow.Cells["Lop"].Value) ?? string.Empty;
         _txtQueQuan.Text = Convert.ToString(_dgvStudents.CurrentRow.Cells["QueQuan"].Value) ?? string.Empty;
         _chkChinhSach.Checked = Convert.ToBoolean(_dgvStudents.CurrentRow.Cells["DienChinhSach"].Value);
+
+        _btnUpdate.Enabled = true;
+        _btnDelete.Enabled = true;
     }
 
     private void XoaFormChiTiet()
     {
+        _errorProvider.Clear();
         _selectedStudentId = null;
         _txtMaSv.ReadOnly = false;
         _txtMaSv.Clear();
@@ -264,16 +350,49 @@ public class frm012_dm_sinh_vien : Form
         _txtLop.Clear();
         _txtQueQuan.Clear();
         _chkChinhSach.Checked = false;
+        _btnUpdate.Enabled = false;
+        _btnDelete.Enabled = false;
+        _dgvStudents.ClearSelection();
         _txtMaSv.Focus();
+    }
+
+    private bool ValidateStudentForm(bool isCreate)
+    {
+        _errorProvider.Clear();
+        var valid = true;
+
+        if (isCreate && string.IsNullOrWhiteSpace(_txtMaSv.Text))
+        {
+            _errorProvider.SetError(_txtMaSv, "Vui lòng nhập mã sinh viên.");
+            valid = false;
+        }
+
+        if (string.IsNullOrWhiteSpace(_txtHoTen.Text))
+        {
+            _errorProvider.SetError(_txtHoTen, "Vui lòng nhập họ và tên sinh viên.");
+            valid = false;
+        }
+
+        var cccd = _txtCccd.Text.Trim();
+        if (string.IsNullOrWhiteSpace(cccd) || cccd.Length < 9 || !cccd.All(char.IsDigit))
+        {
+            _errorProvider.SetError(_txtCccd, "Số CCCD/CMND phải là chuỗi số hợp lệ (9–12 chữ số).");
+            valid = false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(_txtEmail.Text) && !_txtEmail.Text.Contains('@'))
+        {
+            _errorProvider.SetError(_txtEmail, "Định dạng email không hợp lệ.");
+            valid = false;
+        }
+
+        return valid;
     }
 
     private void ThemSinhVien()
     {
-        if (string.IsNullOrWhiteSpace(_txtMaSv.Text) || string.IsNullOrWhiteSpace(_txtHoTen.Text) || string.IsNullOrWhiteSpace(_txtCccd.Text))
-        {
-            MessageBox.Show("Vui lòng nhập đầy đủ Mã sinh viên, Họ tên và CCCD.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        if (!ValidateStudentForm(isCreate: true))
             return;
-        }
 
         try
         {
@@ -294,11 +413,8 @@ public class frm012_dm_sinh_vien : Form
 
     private void CapNhatSinhVien()
     {
-        if (!_selectedStudentId.HasValue)
-        {
-            MessageBox.Show("Vui lòng chọn sinh viên cần cập nhật.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        if (!_selectedStudentId.HasValue || !ValidateStudentForm(isCreate: false))
             return;
-        }
 
         try
         {
@@ -337,28 +453,25 @@ public class frm012_dm_sinh_vien : Form
         }
     }
 
-    private static TextBox AddField(Panel parent, string labelText, ref int y)
+    private TextBox AddField(Panel parent, string labelText, ref int y, string placeholder = "")
     {
-        parent.Controls.Add(new Label { Text = labelText, Location = new Point(14, y), AutoSize = true });
-        var tb = new TextBox { Location = new Point(14, y + 20), Width = 306 };
+        parent.Controls.Add(new Label
+        {
+            Text = labelText,
+            Font = DesignTokens.FontBodyBold,
+            ForeColor = DesignTokens.TextPrimary,
+            Location = new Point(16, y),
+            AutoSize = true
+        });
+        var tb = new TextBox
+        {
+            Location = new Point(16, y + 20),
+            Width = 304,
+            PlaceholderText = placeholder
+        };
+        tb.TextChanged += (_, _) => _errorProvider.SetError(tb, string.Empty);
         parent.Controls.Add(tb);
         y += 50;
         return tb;
-    }
-
-    private static Button CreateButton(string text, Point location, int width, Color backColor)
-    {
-        var btn = new Button
-        {
-            Text = text,
-            Location = location,
-            Size = new Size(width, 30),
-            BackColor = backColor,
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat,
-            Font = new Font("Segoe UI", 8.5F, FontStyle.Bold)
-        };
-        btn.FlatAppearance.BorderSize = 0;
-        return btn;
     }
 }
