@@ -2,11 +2,12 @@ using QuanLyKyTucXa.BLL.Services;
 using QuanLyKyTucXa.Domain.Entities;
 using QuanLyKyTucXa.Domain.Enums;
 using QuanLyKyTucXa.Domain.Exceptions;
+using QuanLyKyTucXa.UI.Theme;
 
 namespace QuanLyKyTucXa.UI.Forms.NghiepVu;
 
 /// <summary>
-/// Form Nghiệp vụ Master-Detail: Hợp đồng/Sinh viên lưu trú (Master) → Danh sách Vi phạm & Sự cố (Detail).
+/// Form Nghiệp vụ Master-Detail: Hợp đồng/Sinh viên lưu trú -> Danh sách Vi phạm & Sự cố.
 /// Ghi nhận vi phạm có mức phạt sẽ tự động phát ViolationRecordedEvent sang phân hệ TV2.
 /// </summary>
 public class frm021_nv_vi_pham_su_co : Form
@@ -20,15 +21,19 @@ public class frm021_nv_vi_pham_su_co : Form
     private Dictionary<int, Phong> _roomMap = new();
     private int? _selectedContractId;
 
+    private ErrorProvider _errorProvider = null!;
     private TextBox _txtSearch = null!;
     private Label _lblSummary = null!;
     private DataGridView _dgvContracts = null!;
+    private Label _lblEmptyContracts = null!;
     private DataGridView _dgvViolations = null!;
+    private Label _lblEmptyViolations = null!;
 
     private ComboBox _cboLoaiViPham = null!;
     private DateTimePicker _dtpNgayViPham = null!;
     private NumericUpDown _numMucPhat = null!;
     private TextBox _txtMoTa = null!;
+    private Button _btnRecord = null!;
 
     public frm021_nv_vi_pham_su_co(
         ViolationService violationService,
@@ -47,52 +52,69 @@ public class frm021_nv_vi_pham_su_co : Form
 
     private void InitializeLayout()
     {
-        Text = "Quản lý Vi phạm kỷ luật & Sự cố (Master-Detail)";
-        BackColor = Color.FromArgb(245, 247, 250);
-        Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
+        UiComponentFactory.ApplyFormDefaults(this, "Quản lý Vi phạm kỷ luật & Sự cố");
+        _errorProvider = UiComponentFactory.CreateErrorProvider(this);
 
-        // 1. Top Filter Bar
-        var pnlTop = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = Color.White, Padding = new Padding(10) };
-        pnlTop.Controls.Add(new Label { Text = "Tìm hợp đồng / sinh viên:", Location = new Point(10, 12), AutoSize = true });
-        _txtSearch = new TextBox { Location = new Point(172, 9), Width = 240 };
+        // 1. Top Filter Bar (FlowLayoutPanel)
+        var pnlFilter = UiComponentFactory.CreateFilterFlowBar();
+        pnlFilter.Controls.Add(UiComponentFactory.CreateFilterLabel("Tìm hợp đồng / sinh viên:"));
+        _txtSearch = new TextBox
+        {
+            Width = 250,
+            Margin = new Padding(0, DesignTokens.Space2, DesignTokens.Space3, DesignTokens.Space2),
+            PlaceholderText = "Mã HĐ, mã SV, họ tên..."
+        };
+        _txtSearch.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true;
+                TaiDanhSachHopDong();
+            }
+        };
+        pnlFilter.Controls.Add(_txtSearch);
 
-        var btnFilter = CreateButton("Lọc", new Point(422, 8), 65, Color.FromArgb(30, 58, 138));
+        var btnFilter = UiComponentFactory.CreatePrimaryButton("Lọc", width: 76, height: DesignTokens.ButtonHeightSm);
+        btnFilter.Margin = new Padding(0, DesignTokens.Space2 - 2, DesignTokens.Space2, DesignTokens.Space2);
         btnFilter.Click += (_, _) => TaiDanhSachHopDong();
-        var btnClear = CreateButton("Xóa lọc", new Point(494, 8), 75, Color.FromArgb(107, 114, 128));
+        pnlFilter.Controls.Add(btnFilter);
+
+        var btnClear = UiComponentFactory.CreateSecondaryButton("Xóa lọc", width: 84, height: DesignTokens.ButtonHeightSm);
+        btnClear.Margin = new Padding(0, DesignTokens.Space2 - 2, 0, DesignTokens.Space2);
         btnClear.Click += (_, _) =>
         {
             _txtSearch.Clear();
             TaiDanhSachHopDong();
         };
-
-        _lblSummary = new Label
-        {
-            Location = new Point(10, 40),
-            Size = new Size(760, 20),
-            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(185, 28, 28),
-            Text = "Tổng lượt vi phạm của hợp đồng: 0 | Tổng mức phạt: 0 đ"
-        };
-
-        pnlTop.Controls.AddRange(new Control[] { _txtSearch, btnFilter, btnClear, _lblSummary });
+        pnlFilter.Controls.Add(btnClear);
 
         // 2. Right Panel: Ghi nhận vi phạm mới
-        var pnlRight = new Panel { Dock = DockStyle.Right, Width = 350, BackColor = Color.White, Padding = new Padding(14) };
+        var pnlRightWrapper = new Panel
+        {
+            Dock = DockStyle.Right,
+            Width = 368,
+            Padding = new Padding(DesignTokens.Space3, DesignTokens.Space3, 0, 0)
+        };
+
+        var pnlRight = UiComponentFactory.CreateCardPanel(new Padding(DesignTokens.Space4));
+        pnlRight.Dock = DockStyle.Fill;
+        pnlRight.AutoScroll = true;
+
         pnlRight.Controls.Add(new Label
         {
-            Text = "GHI NHẬN VI PHẠM / SỰ CỐ",
-            Font = new Font("Segoe UI", 10F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(30, 58, 138),
-            Location = new Point(14, 12),
+            Text = "Ghi nhận vi phạm / sự cố",
+            Font = DesignTokens.FontSection,
+            ForeColor = DesignTokens.TextHeading,
+            Location = new Point(16, 14),
             AutoSize = true
         });
 
-        int y = 46;
-        pnlRight.Controls.Add(new Label { Text = "Loại vi phạm (*):", Location = new Point(14, y), AutoSize = true });
+        int y = 48;
+        pnlRight.Controls.Add(new Label { Text = "Loại vi phạm (*)", Font = DesignTokens.FontBodyBold, Location = new Point(16, y), AutoSize = true });
         _cboLoaiViPham = new ComboBox
         {
-            Location = new Point(14, y + 22),
-            Width = 316,
+            Location = new Point(16, y + 22),
+            Width = 310,
             DropDownStyle = ComboBoxStyle.DropDownList
         };
         _cboLoaiViPham.Items.AddRange(new object[]
@@ -107,11 +129,11 @@ public class frm021_nv_vi_pham_su_co : Form
         pnlRight.Controls.Add(_cboLoaiViPham);
         y += 58;
 
-        pnlRight.Controls.Add(new Label { Text = "Ngày vi phạm:", Location = new Point(14, y), AutoSize = true });
+        pnlRight.Controls.Add(new Label { Text = "Ngày vi phạm", Font = DesignTokens.FontBodyBold, Location = new Point(16, y), AutoSize = true });
         _dtpNgayViPham = new DateTimePicker
         {
-            Location = new Point(14, y + 22),
-            Width = 316,
+            Location = new Point(16, y + 22),
+            Width = 310,
             Format = DateTimePickerFormat.Custom,
             CustomFormat = "dd/MM/yyyy",
             Value = DateTime.Today
@@ -119,11 +141,11 @@ public class frm021_nv_vi_pham_su_co : Form
         pnlRight.Controls.Add(_dtpNgayViPham);
         y += 58;
 
-        pnlRight.Controls.Add(new Label { Text = "Mức phạt / Bồi thường (VNĐ):", Location = new Point(14, y), AutoSize = true });
+        pnlRight.Controls.Add(new Label { Text = "Mức phạt / Bồi thường (VNĐ)", Font = DesignTokens.FontBodyBold, Location = new Point(16, y), AutoSize = true });
         _numMucPhat = new NumericUpDown
         {
-            Location = new Point(14, y + 22),
-            Width = 316,
+            Location = new Point(16, y + 22),
+            Width = 310,
             Maximum = 50_000_000,
             Increment = 50_000,
             ThousandsSeparator = true,
@@ -132,63 +154,80 @@ public class frm021_nv_vi_pham_su_co : Form
         pnlRight.Controls.Add(_numMucPhat);
         y += 58;
 
-        pnlRight.Controls.Add(new Label { Text = "Mô tả chi tiết (*):", Location = new Point(14, y), AutoSize = true });
+        pnlRight.Controls.Add(new Label { Text = "Mô tả chi tiết (*)", Font = DesignTokens.FontBodyBold, Location = new Point(16, y), AutoSize = true });
         _txtMoTa = new TextBox
         {
-            Location = new Point(14, y + 22),
-            Size = new Size(316, 110),
+            Location = new Point(16, y + 22),
+            Size = new Size(310, 110),
             Multiline = true,
-            ScrollBars = ScrollBars.Vertical
+            ScrollBars = ScrollBars.Vertical,
+            PlaceholderText = "Ghi rõ thời gian, địa điểm, mức độ vi phạm..."
         };
+        _txtMoTa.TextChanged += (_, _) => _errorProvider.SetError(_txtMoTa, string.Empty);
         pnlRight.Controls.Add(_txtMoTa);
-        y += 144;
+        y += 146;
 
-        var btnRecord = CreateButton("Ghi nhận vi phạm", new Point(14, y), 316, Color.FromArgb(220, 38, 38));
-        btnRecord.Height = 36;
-        btnRecord.Click += (_, _) => GhiNhanViPham();
-        pnlRight.Controls.Add(btnRecord);
+        _btnRecord = UiComponentFactory.CreatePrimaryButton("Ghi nhận vi phạm", width: 310, height: 36);
+        _btnRecord.Location = new Point(16, y);
+        _btnRecord.Click += (_, _) => GhiNhanViPham();
+        pnlRight.Controls.Add(_btnRecord);
 
-        // 3. Left Master-Detail Split
+        pnlRightWrapper.Controls.Add(pnlRight);
+
+        // 3. Left Master-Detail Split + Summary Banner
+        var pnlLeftWrapper = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(0, DesignTokens.Space3, 0, 0)
+        };
+
+        var pnlSummary = UiComponentFactory.CreateSummaryBanner(
+            out _lblSummary,
+            DesignTokens.Warning,
+            DesignTokens.WarningSoft,
+            DesignTokens.WarningText);
+        _lblSummary.Text = "Tổng lượt vi phạm của hợp đồng: 0   •   Tổng mức phạt: 0 đ";
+
         var split = new SplitContainer
         {
             Dock = DockStyle.Fill,
             Orientation = Orientation.Horizontal,
-            SplitterDistance = 300,
-            BackColor = Color.FromArgb(229, 231, 235)
+            SplitterDistance = 290,
+            SplitterWidth = 8,
+            BackColor = DesignTokens.Canvas
         };
 
-        var pnlMaster = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(8) };
-        pnlMaster.Controls.Add(new Label
-        {
-            Text = "HỢP ĐỒNG ĐANG LƯU TRÚ (MASTER)",
-            Dock = DockStyle.Top,
-            Height = 24,
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(30, 58, 138)
-        });
-        _dgvContracts = CreateGrid();
+        var pnlMaster = UiComponentFactory.CreateCardPanel(new Padding(DesignTokens.Space3));
+        pnlMaster.Dock = DockStyle.Fill;
+        var lblMaster = UiComponentFactory.CreateSectionHeader("Hợp đồng đang lưu trú");
+        var pnlMasterGridHost = new Panel { Dock = DockStyle.Fill };
+        _dgvContracts = UiComponentFactory.CreateDataGridView(DataGridViewAutoSizeColumnsMode.DisplayedCells);
         _dgvContracts.SelectionChanged += (_, _) => ChonHopDong();
-        pnlMaster.Controls.Add(_dgvContracts);
-        _dgvContracts.BringToFront();
+        pnlMasterGridHost.Controls.Add(_dgvContracts);
+        _lblEmptyContracts = UiComponentFactory.CreateEmptyStateOverlay(pnlMasterGridHost, "Không có hợp đồng đang lưu trú nào phù hợp.");
+        pnlMaster.Controls.Add(pnlMasterGridHost);
+        pnlMaster.Controls.Add(lblMaster);
         split.Panel1.Controls.Add(pnlMaster);
 
-        var pnlDetail = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(8) };
-        pnlDetail.Controls.Add(new Label
-        {
-            Text = "LỊCH SỬ VI PHẠM / SỰ CỐ CỦA HỢP ĐỒNG ĐANG CHỌN (DETAIL)",
-            Dock = DockStyle.Top,
-            Height = 24,
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(30, 58, 138)
-        });
-        _dgvViolations = CreateGrid();
-        pnlDetail.Controls.Add(_dgvViolations);
-        _dgvViolations.BringToFront();
+        var pnlDetail = UiComponentFactory.CreateCardPanel(new Padding(DesignTokens.Space3));
+        pnlDetail.Dock = DockStyle.Fill;
+        var lblDetail = UiComponentFactory.CreateSectionHeader("Lịch sử vi phạm & sự cố");
+        var pnlDetailGridHost = new Panel { Dock = DockStyle.Fill };
+        _dgvViolations = UiComponentFactory.CreateDataGridView(DataGridViewAutoSizeColumnsMode.DisplayedCells);
+        pnlDetailGridHost.Controls.Add(_dgvViolations);
+        _lblEmptyViolations = UiComponentFactory.CreateEmptyStateOverlay(pnlDetailGridHost, "Hợp đồng đang chọn chưa có lịch sử vi phạm.");
+        pnlDetail.Controls.Add(pnlDetailGridHost);
+        pnlDetail.Controls.Add(lblDetail);
         split.Panel2.Controls.Add(pnlDetail);
 
-        Controls.Add(split);
-        Controls.Add(pnlRight);
-        Controls.Add(pnlTop);
+        var spacer = new Panel { Dock = DockStyle.Top, Height = DesignTokens.Space2, BackColor = Color.Transparent };
+        pnlLeftWrapper.Controls.Add(split);
+        pnlLeftWrapper.Controls.Add(spacer);
+        pnlLeftWrapper.Controls.Add(pnlSummary);
+
+        Controls.Add(pnlLeftWrapper);
+        Controls.Add(pnlRightWrapper);
+        Controls.Add(pnlFilter);
     }
 
     private void NapDuLieuBanDau()
@@ -218,32 +257,40 @@ public class frm021_nv_vi_pham_su_co : Form
             c.MaHopDong,
             SinhVien = _studentMap.TryGetValue(c.SinhVienId, out var sv) ? $"{sv.MaSinhVien} - {sv.HoTen}" : $"SV#{c.SinhVienId}",
             Phong = _roomMap.TryGetValue(c.PhongId, out var p) ? p.MaPhong : $"P#{c.PhongId}",
-            NgayHetHan = c.NgayKetThuc.ToString("dd/MM/yyyy")
+            c.NgayKetThuc
         }).ToList();
 
-        DatTieuDeCot(_dgvContracts, new Dictionary<string, string>
+        UiComponentFactory.ConfigureNumberColumn(_dgvContracts, "Id", "ID", "0");
+        UiComponentFactory.ConfigureDateColumn(_dgvContracts, "NgayKetThuc", "Ngày hết hạn");
+        UiComponentFactory.SetHeaderTexts(_dgvContracts, new Dictionary<string, string>
         {
-            ["Id"] = "ID",
             ["MaHopDong"] = "Mã hợp đồng",
             ["SinhVien"] = "Sinh viên",
-            ["Phong"] = "Phòng",
-            ["NgayHetHan"] = "Ngày hết hạn"
+            ["Phong"] = "Phòng"
         });
+
+        UiComponentFactory.ToggleEmptyState(_dgvContracts, _lblEmptyContracts);
 
         if (_dgvContracts.Rows.Count == 0)
         {
             _selectedContractId = null;
+            _btnRecord.Enabled = false;
             _dgvViolations.DataSource = null;
-            _lblSummary.Text = "Tổng lượt vi phạm của hợp đồng: 0 | Tổng mức phạt: 0 đ";
+            _lblSummary.Text = "Tổng lượt vi phạm của hợp đồng: 0   •   Tổng mức phạt: 0 đ";
+            UiComponentFactory.ToggleEmptyState(_dgvViolations, _lblEmptyViolations, "Chưa chọn hợp đồng nào.");
         }
     }
 
     private void ChonHopDong()
     {
         if (_dgvContracts.CurrentRow is null)
+        {
+            _btnRecord.Enabled = false;
             return;
+        }
 
         _selectedContractId = Convert.ToInt32(_dgvContracts.CurrentRow.Cells["Id"].Value);
+        _btnRecord.Enabled = true;
         TaiDanhSachViPham();
     }
 
@@ -257,24 +304,25 @@ public class frm021_nv_vi_pham_su_co : Form
         {
             v.Id,
             v.LoaiViPham,
-            NgayViPham = v.NgayViPham.ToString("dd/MM/yyyy"),
-            MucPhat = v.MucPhat.ToString("#,##0"),
+            v.NgayViPham,
+            v.MucPhat,
             ChuyenHoaDon = v.DaChuyenHoaDon ? "Đã chuyển" : "Chưa chuyển",
             v.MoTa
         }).ToList();
 
-        DatTieuDeCot(_dgvViolations, new Dictionary<string, string>
+        UiComponentFactory.ConfigureNumberColumn(_dgvViolations, "Id", "ID", "0");
+        UiComponentFactory.ConfigureDateColumn(_dgvViolations, "NgayViPham", "Ngày vi phạm");
+        UiComponentFactory.ConfigureMoneyColumn(_dgvViolations, "MucPhat", "Mức phạt (VNĐ)");
+        UiComponentFactory.SetHeaderTexts(_dgvViolations, new Dictionary<string, string>
         {
-            ["Id"] = "ID",
             ["LoaiViPham"] = "Loại vi phạm",
-            ["NgayViPham"] = "Ngày vi phạm",
-            ["MucPhat"] = "Mức phạt (VNĐ)",
             ["ChuyenHoaDon"] = "Chuyển hóa đơn",
             ["MoTa"] = "Mô tả"
         });
 
         var totalFine = violations.Sum(v => v.MucPhat);
-        _lblSummary.Text = $"Tổng lượt vi phạm của hợp đồng: {violations.Count} | Tổng mức phạt: {totalFine:#,##0} đ";
+        _lblSummary.Text = $"Tổng lượt vi phạm của hợp đồng: {violations.Count}   •   Tổng mức phạt: {totalFine:#,##0} đ";
+        UiComponentFactory.ToggleEmptyState(_dgvViolations, _lblEmptyViolations, "Hợp đồng đang chọn chưa có lịch sử vi phạm.");
     }
 
     private void GhiNhanViPham()
@@ -285,9 +333,10 @@ public class frm021_nv_vi_pham_su_co : Form
             return;
         }
 
+        _errorProvider.Clear();
         if (string.IsNullOrWhiteSpace(_txtMoTa.Text))
         {
-            MessageBox.Show("Vui lòng nhập mô tả chi tiết vi phạm/sự cố.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            _errorProvider.SetError(_txtMoTa, "Vui lòng nhập mô tả chi tiết vi phạm/sự cố.");
             _txtMoTa.Focus();
             return;
         }
@@ -316,51 +365,5 @@ public class frm021_nv_vi_pham_su_co : Form
         {
             MessageBox.Show(ex.Message, "Thông báo nghiệp vụ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
-    }
-
-    private static DataGridView CreateGrid()
-    {
-        var grid = new DataGridView
-        {
-            Dock = DockStyle.Fill,
-            BackgroundColor = Color.White,
-            BorderStyle = BorderStyle.FixedSingle,
-            ReadOnly = true,
-            AllowUserToAddRows = false,
-            AllowUserToDeleteRows = false,
-            MultiSelect = false,
-            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells,
-            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
-            ScrollBars = ScrollBars.Both,
-            RowHeadersVisible = false
-        };
-        grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
-        return grid;
-    }
-
-    private static void DatTieuDeCot(DataGridView grid, Dictionary<string, string> headers)
-    {
-        foreach (var (colName, text) in headers)
-        {
-            if (grid.Columns[colName] is DataGridViewColumn col)
-                col.HeaderText = text;
-        }
-    }
-
-    private static Button CreateButton(string text, Point location, int width, Color backColor)
-    {
-        var btn = new Button
-        {
-            Text = text,
-            Location = location,
-            Size = new Size(width, 30),
-            BackColor = backColor,
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat,
-            Font = new Font("Segoe UI", 8.5F, FontStyle.Bold)
-        };
-        btn.FlatAppearance.BorderSize = 0;
-        return btn;
     }
 }

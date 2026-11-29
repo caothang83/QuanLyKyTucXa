@@ -2,11 +2,12 @@ using QuanLyKyTucXa.BLL.Services;
 using QuanLyKyTucXa.Domain.Entities;
 using QuanLyKyTucXa.Domain.Enums;
 using QuanLyKyTucXa.Domain.Exceptions;
+using QuanLyKyTucXa.UI.Theme;
 
 namespace QuanLyKyTucXa.UI.Forms.NghiepVu;
 
 /// <summary>
-/// Form Nghiệp vụ Master-Detail: Quản lý Hợp đồng lưu trú (Master) → Lịch sử chuyển phòng (Detail).
+/// Form Nghiệp vụ Master-Detail: Quản lý Hợp đồng lưu trú -> Lịch sử chuyển phòng.
 /// Hỗ trợ Lập hợp đồng, Gia hạn, Chuyển phòng, Thanh lý với Validation 2 lớp.
 /// </summary>
 public class frm020_nv_hop_dong : Form
@@ -19,6 +20,8 @@ public class frm020_nv_hop_dong : Form
     private Dictionary<int, Phong> _roomMap = new();
     private int? _selectedContractId;
 
+    private ErrorProvider _errorProvider = null!;
+
     // Filter & Summary
     private TextBox _txtKeyword = null!;
     private ComboBox _cboStatusFilter = null!;
@@ -26,7 +29,9 @@ public class frm020_nv_hop_dong : Form
 
     // Master-Detail Grids
     private DataGridView _dgvContracts = null!;
+    private Label _lblEmptyContracts = null!;
     private DataGridView _dgvTransferHistory = null!;
+    private Label _lblEmptyHistory = null!;
 
     // Action Panel Controls
     private TextBox _txtMaHopDong = null!;
@@ -39,6 +44,15 @@ public class frm020_nv_hop_dong : Form
     private ComboBox _cboPhongChuyen = null!;
     private DateTimePicker _dtpGiaHan = null!;
     private TextBox _txtLyDo = null!;
+
+    private Button _btnExtend = null!;
+    private Button _btnTransfer = null!;
+    private Button _btnTerminate = null!;
+
+    private sealed record StatusFilterItem(TrangThaiHopDong? Value, string Label)
+    {
+        public override string ToString() => Label;
+    }
 
     public frm020_nv_hop_dong(
         ContractService contractService,
@@ -55,82 +69,116 @@ public class frm020_nv_hop_dong : Form
 
     private void InitializeLayout()
     {
-        Text = "Quản lý Hợp đồng lưu trú (Master-Detail)";
-        BackColor = Color.FromArgb(245, 247, 250);
-        Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
+        UiComponentFactory.ApplyFormDefaults(this, "Quản lý Hợp đồng lưu trú");
+        _errorProvider = UiComponentFactory.CreateErrorProvider(this);
 
-        // 1. Top Filter & Summary Bar
-        var pnlTop = new Panel { Dock = DockStyle.Top, Height = 68, BackColor = Color.White, Padding = new Padding(10) };
-        pnlTop.Controls.Add(new Label { Text = "Từ khóa (Mã HĐ/SV):", Location = new Point(10, 12), AutoSize = true });
-        _txtKeyword = new TextBox { Location = new Point(145, 9), Width = 180 };
+        // 1. Top Filter Bar (FlowLayoutPanel)
+        var pnlFilter = UiComponentFactory.CreateFilterFlowBar();
 
-        pnlTop.Controls.Add(new Label { Text = "Trạng thái:", Location = new Point(338, 12), AutoSize = true });
+        pnlFilter.Controls.Add(UiComponentFactory.CreateFilterLabel("Từ khóa:"));
+        _txtKeyword = new TextBox
+        {
+            Width = 210,
+            Margin = new Padding(0, DesignTokens.Space2, DesignTokens.Space3, DesignTokens.Space2),
+            PlaceholderText = "Mã HĐ, mã SV, họ tên..."
+        };
+        _txtKeyword.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true;
+                TaiDanhSachHopDong();
+            }
+        };
+        pnlFilter.Controls.Add(_txtKeyword);
+
+        pnlFilter.Controls.Add(UiComponentFactory.CreateFilterLabel("Trạng thái:"));
         _cboStatusFilter = new ComboBox
         {
-            Location = new Point(410, 9),
-            Width = 145,
-            DropDownStyle = ComboBoxStyle.DropDownList
+            Width = 165,
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Margin = new Padding(0, DesignTokens.Space2, DesignTokens.Space3, DesignTokens.Space2)
         };
         _cboStatusFilter.Items.AddRange(new object[]
         {
-            "-- Tất cả --",
-            TrangThaiHopDong.HieuLuc,
-            TrangThaiHopDong.HetHan,
-            TrangThaiHopDong.DaThanhLy,
-            TrangThaiHopDong.DaHuy
+            new StatusFilterItem(null, "Tất cả trạng thái"),
+            new StatusFilterItem(TrangThaiHopDong.HieuLuc, DisplayTextFormatter.FormatTrangThaiHopDong(TrangThaiHopDong.HieuLuc)),
+            new StatusFilterItem(TrangThaiHopDong.HetHan, DisplayTextFormatter.FormatTrangThaiHopDong(TrangThaiHopDong.HetHan)),
+            new StatusFilterItem(TrangThaiHopDong.DaThanhLy, DisplayTextFormatter.FormatTrangThaiHopDong(TrangThaiHopDong.DaThanhLy)),
+            new StatusFilterItem(TrangThaiHopDong.DaHuy, DisplayTextFormatter.FormatTrangThaiHopDong(TrangThaiHopDong.DaHuy))
         });
         _cboStatusFilter.SelectedIndex = 0;
+        pnlFilter.Controls.Add(_cboStatusFilter);
 
-        var btnFilter = CreateButton("Lọc", new Point(565, 8), 65, Color.FromArgb(30, 58, 138));
+        var btnFilter = UiComponentFactory.CreatePrimaryButton("Lọc", width: 76, height: DesignTokens.ButtonHeightSm);
+        btnFilter.Margin = new Padding(0, DesignTokens.Space2 - 2, DesignTokens.Space2, DesignTokens.Space2);
         btnFilter.Click += (_, _) => TaiDanhSachHopDong();
-        var btnClear = CreateButton("Xóa lọc", new Point(636, 8), 75, Color.FromArgb(107, 114, 128));
+        pnlFilter.Controls.Add(btnFilter);
+
+        var btnClear = UiComponentFactory.CreateSecondaryButton("Xóa lọc", width: 84, height: DesignTokens.ButtonHeightSm);
+        btnClear.Margin = new Padding(0, DesignTokens.Space2 - 2, 0, DesignTokens.Space2);
         btnClear.Click += (_, _) =>
         {
             _txtKeyword.Clear();
             _cboStatusFilter.SelectedIndex = 0;
             TaiDanhSachHopDong();
         };
+        pnlFilter.Controls.Add(btnClear);
 
-        _lblSummary = new Label
+        // 2. Right Action Panel (Card)
+        var pnlRightWrapper = new Panel
         {
-            Location = new Point(10, 42),
-            Size = new Size(760, 22),
-            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(22, 101, 52),
-            Text = "Tổng hợp đồng: 0 | Hiệu lực: 0 | Tổng tiền cọc: 0 đ"
+            Dock = DockStyle.Right,
+            Width = 376,
+            Padding = new Padding(DesignTokens.Space3, DesignTokens.Space3, 0, 0)
         };
 
-        pnlTop.Controls.AddRange(new Control[] { _txtKeyword, _cboStatusFilter, btnFilter, btnClear, _lblSummary });
+        var pnlRight = UiComponentFactory.CreateCardPanel(new Padding(DesignTokens.Space4));
+        pnlRight.Dock = DockStyle.Fill;
+        pnlRight.AutoScroll = true;
 
-        // 2. Right Action Panel
-        var pnlRight = new Panel { Dock = DockStyle.Right, Width = 360, BackColor = Color.White, AutoScroll = true, Padding = new Padding(14) };
         pnlRight.Controls.Add(new Label
         {
-            Text = "LẬP HỢP ĐỒNG MỚI",
-            Font = new Font("Segoe UI", 10F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(30, 58, 138),
-            Location = new Point(14, 10),
+            Text = "Lập hợp đồng mới",
+            Font = DesignTokens.FontSection,
+            ForeColor = DesignTokens.TextHeading,
+            Location = new Point(16, 12),
             AutoSize = true
         });
 
-        int y = 36;
-        _txtMaHopDong = AddTextBox(pnlRight, "Mã hợp đồng (*):", ref y);
-        _cboSinhVien = AddComboBox(pnlRight, "Sinh viên (*):", ref y);
-        _cboPhong = AddComboBox(pnlRight, "Phòng còn trống (*):", ref y);
+        int y = 42;
+        _txtMaHopDong = AddTextBox(pnlRight, "Mã hợp đồng (*)", ref y, "Ví dụ: HD2026-001");
+        _cboSinhVien = AddComboBox(pnlRight, "Sinh viên (*)", ref y);
+        _cboPhong = AddComboBox(pnlRight, "Phòng còn trống (*)", ref y);
 
-        pnlRight.Controls.Add(new Label { Text = "Ngày bắt đầu:", Location = new Point(14, y), AutoSize = true });
-        _dtpBatDau = new DateTimePicker { Location = new Point(14, y + 20), Width = 152, Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy", Value = DateTime.Today };
+        pnlRight.Controls.Add(new Label { Text = "Ngày bắt đầu", Font = DesignTokens.FontBodyBold, Location = new Point(16, y), AutoSize = true });
+        _dtpBatDau = new DateTimePicker
+        {
+            Location = new Point(16, y + 20),
+            Width = 152,
+            Format = DateTimePickerFormat.Custom,
+            CustomFormat = "dd/MM/yyyy",
+            Value = DateTime.Today
+        };
         pnlRight.Controls.Add(_dtpBatDau);
 
-        pnlRight.Controls.Add(new Label { Text = "Ngày kết thúc:", Location = new Point(176, y), AutoSize = true });
-        _dtpKetThuc = new DateTimePicker { Location = new Point(176, y + 20), Width = 152, Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy", Value = DateTime.Today.AddMonths(6) };
+        pnlRight.Controls.Add(new Label { Text = "Ngày kết thúc", Font = DesignTokens.FontBodyBold, Location = new Point(178, y), AutoSize = true });
+        _dtpKetThuc = new DateTimePicker
+        {
+            Location = new Point(178, y + 20),
+            Width = 152,
+            Format = DateTimePickerFormat.Custom,
+            CustomFormat = "dd/MM/yyyy",
+            Value = DateTime.Today.AddMonths(6)
+        };
+        _dtpKetThuc.ValueChanged += (_, _) => _errorProvider.SetError(_dtpKetThuc, string.Empty);
         pnlRight.Controls.Add(_dtpKetThuc);
         y += 52;
 
-        pnlRight.Controls.Add(new Label { Text = "Tiền cọc (VNĐ):", Location = new Point(14, y), AutoSize = true });
+        pnlRight.Controls.Add(new Label { Text = "Tiền cọc (VNĐ)", Font = DesignTokens.FontBodyBold, Location = new Point(16, y), AutoSize = true });
         _numTienCoc = new NumericUpDown
         {
-            Location = new Point(14, y + 20),
+            Location = new Point(16, y + 20),
             Width = 314,
             Maximum = 50_000_000,
             Increment = 100_000,
@@ -140,81 +188,120 @@ public class frm020_nv_hop_dong : Form
         pnlRight.Controls.Add(_numTienCoc);
         y += 52;
 
-        _txtGhiChu = AddTextBox(pnlRight, "Ghi chú:", ref y);
+        _txtGhiChu = AddTextBox(pnlRight, "Ghi chú", ref y, "Ghi chú hợp đồng (nếu có)");
 
-        var btnCreate = CreateButton("Lập hợp đồng", new Point(14, y), 314, Color.FromArgb(22, 163, 74));
+        // 1 Primary Action duy nhất cho panel lập hợp đồng
+        var btnCreate = UiComponentFactory.CreatePrimaryButton("Lập hợp đồng mới", width: 314);
+        btnCreate.Location = new Point(16, y);
         btnCreate.Click += (_, _) => LapHopDong();
         pnlRight.Controls.Add(btnCreate);
-        y += 46;
+        y += 50;
+
+        pnlRight.Controls.Add(new Panel
+        {
+            Location = new Point(16, y),
+            Size = new Size(314, 1),
+            BackColor = DesignTokens.BorderSubtle
+        });
+        y += 14;
 
         // Section: Thao tác trên HĐ đang chọn
         pnlRight.Controls.Add(new Label
         {
-            Text = "XỬ LÝ HỢP ĐỒNG ĐANG CHỌN",
-            Font = new Font("Segoe UI", 10F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(30, 58, 138),
-            Location = new Point(14, y),
+            Text = "Xử lý hợp đồng đang chọn",
+            Font = DesignTokens.FontSection,
+            ForeColor = DesignTokens.TextHeading,
+            Location = new Point(16, y),
             AutoSize = true
         });
-        y += 28;
+        y += 30;
 
-        pnlRight.Controls.Add(new Label { Text = "Ngày kết thúc gia hạn:", Location = new Point(14, y), AutoSize = true });
-        _dtpGiaHan = new DateTimePicker { Location = new Point(14, y + 20), Width = 190, Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy", Value = DateTime.Today.AddMonths(12) };
-        var btnExtend = CreateButton("Gia hạn", new Point(214, y + 18), 114, Color.FromArgb(30, 58, 138));
-        btnExtend.Click += (_, _) => GiaHanHopDong();
-        pnlRight.Controls.AddRange(new Control[] { _dtpGiaHan, btnExtend });
-        y += 56;
+        pnlRight.Controls.Add(new Label { Text = "Ngày kết thúc gia hạn", Font = DesignTokens.FontBodyBold, Location = new Point(16, y), AutoSize = true });
+        _dtpGiaHan = new DateTimePicker
+        {
+            Location = new Point(16, y + 22),
+            Width = 188,
+            Format = DateTimePickerFormat.Custom,
+            CustomFormat = "dd/MM/yyyy",
+            Value = DateTime.Today.AddMonths(12)
+        };
+        _btnExtend = UiComponentFactory.CreateSecondaryButton("Gia hạn", width: 118, height: DesignTokens.ButtonHeightSm);
+        _btnExtend.Location = new Point(212, y + 19);
+        _btnExtend.Enabled = false;
+        _btnExtend.Click += (_, _) => GiaHanHopDong();
+        pnlRight.Controls.AddRange(new Control[] { _dtpGiaHan, _btnExtend });
+        y += 58;
 
-        _cboPhongChuyen = AddComboBox(pnlRight, "Phòng mới (khi chuyển phòng):", ref y);
-        _txtLyDo = AddTextBox(pnlRight, "Lý do chuyển phòng / thanh lý:", ref y);
+        _cboPhongChuyen = AddComboBox(pnlRight, "Phòng mới (khi chuyển phòng)", ref y);
+        _txtLyDo = AddTextBox(pnlRight, "Lý do chuyển phòng / thanh lý", ref y, "Nhập lý do cụ thể");
 
-        var btnTransfer = CreateButton("Chuyển phòng", new Point(14, y), 152, Color.FromArgb(217, 119, 6));
-        btnTransfer.Click += (_, _) => ChuyenPhong();
-        var btnTerminate = CreateButton("Thanh lý HĐ", new Point(176, y), 152, Color.FromArgb(220, 38, 38));
-        btnTerminate.Click += (_, _) => ThanhLyHopDong();
-        pnlRight.Controls.AddRange(new Control[] { btnTransfer, btnTerminate });
+        _btnTransfer = UiComponentFactory.CreateSecondaryButton("Chuyển phòng", width: 152);
+        _btnTransfer.Location = new Point(16, y);
+        _btnTransfer.Enabled = false;
+        _btnTransfer.Click += (_, _) => ChuyenPhong();
 
-        // 3. Left Master-Detail Split (Top: Hợp đồng | Bottom: Lịch sử chuyển phòng)
+        _btnTerminate = UiComponentFactory.CreateDangerOutlineButton("Thanh lý HĐ", width: 152);
+        _btnTerminate.Location = new Point(178, y);
+        _btnTerminate.Enabled = false;
+        _btnTerminate.Click += (_, _) => ThanhLyHopDong();
+        pnlRight.Controls.AddRange(new Control[] { _btnTransfer, _btnTerminate });
+
+        pnlRightWrapper.Controls.Add(pnlRight);
+
+        // 3. Left Master-Detail Area + Summary Banner
+        var pnlLeftWrapper = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(0, DesignTokens.Space3, 0, 0)
+        };
+
+        var pnlSummary = UiComponentFactory.CreateSummaryBanner(
+            out _lblSummary,
+            DesignTokens.Success,
+            DesignTokens.SuccessSoft,
+            DesignTokens.SuccessText);
+        _lblSummary.Text = "Tổng hợp đồng: 0   •   Đang hiệu lực: 0   •   Tổng tiền cọc: 0 đ";
+
         var splitLeft = new SplitContainer
         {
             Dock = DockStyle.Fill,
             Orientation = Orientation.Horizontal,
-            SplitterDistance = 360,
-            BackColor = Color.FromArgb(229, 231, 235)
+            SplitterDistance = 330,
+            SplitterWidth = 8,
+            BackColor = DesignTokens.Canvas
         };
 
-        var pnlMaster = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(8) };
-        pnlMaster.Controls.Add(new Label
-        {
-            Text = "DANH SÁCH HỢP ĐỒNG LƯU TRÚ (MASTER)",
-            Dock = DockStyle.Top,
-            Height = 24,
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(30, 58, 138)
-        });
-        _dgvContracts = CreateGrid();
+        var pnlMaster = UiComponentFactory.CreateCardPanel(new Padding(DesignTokens.Space3));
+        pnlMaster.Dock = DockStyle.Fill;
+        var lblMaster = UiComponentFactory.CreateSectionHeader("Danh sách hợp đồng lưu trú");
+        var pnlMasterGridHost = new Panel { Dock = DockStyle.Fill };
+        _dgvContracts = UiComponentFactory.CreateDataGridView(DataGridViewAutoSizeColumnsMode.DisplayedCells);
         _dgvContracts.SelectionChanged += (_, _) => ChonHopDong();
-        pnlMaster.Controls.Add(_dgvContracts);
-        _dgvContracts.BringToFront();
+        pnlMasterGridHost.Controls.Add(_dgvContracts);
+        _lblEmptyContracts = UiComponentFactory.CreateEmptyStateOverlay(pnlMasterGridHost, "Không có hợp đồng nào phù hợp điều kiện lọc.");
+        pnlMaster.Controls.Add(pnlMasterGridHost);
+        pnlMaster.Controls.Add(lblMaster);
         splitLeft.Panel1.Controls.Add(pnlMaster);
 
-        var pnlDetail = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(8) };
-        pnlDetail.Controls.Add(new Label
-        {
-            Text = "LỊCH SỬ CHUYỂN PHÒNG CỦA HỢP ĐỒNG ĐANG CHỌN (DETAIL)",
-            Dock = DockStyle.Top,
-            Height = 24,
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(30, 58, 138)
-        });
-        _dgvTransferHistory = CreateGrid();
-        pnlDetail.Controls.Add(_dgvTransferHistory);
-        _dgvTransferHistory.BringToFront();
+        var pnlDetail = UiComponentFactory.CreateCardPanel(new Padding(DesignTokens.Space3));
+        pnlDetail.Dock = DockStyle.Fill;
+        var lblDetail = UiComponentFactory.CreateSectionHeader("Lịch sử chuyển phòng");
+        var pnlDetailGridHost = new Panel { Dock = DockStyle.Fill };
+        _dgvTransferHistory = UiComponentFactory.CreateDataGridView(DataGridViewAutoSizeColumnsMode.DisplayedCells);
+        pnlDetailGridHost.Controls.Add(_dgvTransferHistory);
+        _lblEmptyHistory = UiComponentFactory.CreateEmptyStateOverlay(pnlDetailGridHost, "Hợp đồng đang chọn chưa có lịch sử chuyển phòng.");
+        pnlDetail.Controls.Add(pnlDetailGridHost);
+        pnlDetail.Controls.Add(lblDetail);
         splitLeft.Panel2.Controls.Add(pnlDetail);
 
-        Controls.Add(splitLeft);
-        Controls.Add(pnlRight);
-        Controls.Add(pnlTop);
+        var spacer = new Panel { Dock = DockStyle.Top, Height = DesignTokens.Space2, BackColor = Color.Transparent };
+        pnlLeftWrapper.Controls.Add(splitLeft);
+        pnlLeftWrapper.Controls.Add(spacer);
+        pnlLeftWrapper.Controls.Add(pnlSummary);
+
+        Controls.Add(pnlLeftWrapper);
+        Controls.Add(pnlRightWrapper);
+        Controls.Add(pnlFilter);
     }
 
     private void NapDuLieuBanDau()
@@ -227,14 +314,22 @@ public class frm020_nv_hop_dong : Form
     {
         var students = _studentService.GetAllStudents();
         _studentMap = students.ToDictionary(s => s.Id);
-        _cboSinhVien.DataSource = students.Select(s => new { s.Id, Display = $"{s.MaSinhVien} - {s.HoTen} ({s.GioiTinh})" }).ToList();
+        _cboSinhVien.DataSource = students.Select(s => new
+        {
+            s.Id,
+            Display = $"{s.MaSinhVien} — {s.HoTen} ({DisplayTextFormatter.FormatGioiTinhQuyDinh(s.GioiTinh)})"
+        }).ToList();
         _cboSinhVien.DisplayMember = "Display";
         _cboSinhVien.ValueMember = "Id";
 
         var rooms = _roomService.SearchRooms(null, null, null);
         _roomMap = rooms.ToDictionary(r => r.Id);
         var availableRooms = rooms.Where(r => r.ConChoTrong)
-            .Select(r => new { r.Id, Display = $"{r.MaPhong} (Trống {r.SoChoTrong}/{r.SucChua} - {r.GiaThueThang:#,##0} đ)" })
+            .Select(r => new
+            {
+                r.Id,
+                Display = $"{r.MaPhong} (Trống {r.SoChoTrong}/{r.SucChua} — {r.GiaThueThang:#,##0} đ)"
+            })
             .ToList();
 
         _cboPhong.DataSource = availableRooms.ToList();
@@ -248,8 +343,9 @@ public class frm020_nv_hop_dong : Form
 
     private void TaiDanhSachHopDong()
     {
-        var contracts = _cboStatusFilter.SelectedItem is TrangThaiHopDong status
-            ? _contractService.GetContractsByStatus(status)
+        var selectedStatus = _cboStatusFilter.SelectedItem is StatusFilterItem item ? item.Value : null;
+        var contracts = selectedStatus.HasValue
+            ? _contractService.GetContractsByStatus(selectedStatus.Value)
             : _contractService.GetAllContracts();
 
         var kw = _txtKeyword.Text.Trim();
@@ -268,47 +364,55 @@ public class frm020_nv_hop_dong : Form
             c.MaHopDong,
             SinhVien = _studentMap.TryGetValue(c.SinhVienId, out var sv) ? $"{sv.MaSinhVien} - {sv.HoTen}" : $"SV#{c.SinhVienId}",
             Phong = _roomMap.TryGetValue(c.PhongId, out var p) ? p.MaPhong : $"P#{c.PhongId}",
-            NgayBatDau = c.NgayBatDau.ToString("dd/MM/yyyy"),
-            NgayKetThuc = c.NgayKetThuc.ToString("dd/MM/yyyy"),
-            TienCoc = c.TienCoc.ToString("#,##0"),
-            GiaThue = c.GiaThueThang.ToString("#,##0"),
-            TrangThai = c.TrangThai.ToString(),
+            c.NgayBatDau,
+            c.NgayKetThuc,
+            c.TienCoc,
+            c.GiaThueThang,
+            TrangThai = DisplayTextFormatter.FormatTrangThaiHopDong(c.TrangThai),
             c.GhiChu
         }).ToList();
 
-        DatTieuDeCot(_dgvContracts, new Dictionary<string, string>
+        UiComponentFactory.ConfigureNumberColumn(_dgvContracts, "Id", "ID", "0");
+        UiComponentFactory.ConfigureDateColumn(_dgvContracts, "NgayBatDau", "Ngày bắt đầu");
+        UiComponentFactory.ConfigureDateColumn(_dgvContracts, "NgayKetThuc", "Ngày kết thúc");
+        UiComponentFactory.ConfigureMoneyColumn(_dgvContracts, "TienCoc", "Tiền cọc (VNĐ)");
+        UiComponentFactory.ConfigureMoneyColumn(_dgvContracts, "GiaThueThang", "Giá thuê (VNĐ)");
+        UiComponentFactory.SetHeaderTexts(_dgvContracts, new Dictionary<string, string>
         {
-            ["Id"] = "ID",
             ["MaHopDong"] = "Mã hợp đồng",
             ["SinhVien"] = "Sinh viên",
             ["Phong"] = "Phòng",
-            ["NgayBatDau"] = "Ngày bắt đầu",
-            ["NgayKetThuc"] = "Ngày kết thúc",
-            ["TienCoc"] = "Tiền cọc (VNĐ)",
-            ["GiaThue"] = "Giá thuê (VNĐ)",
             ["TrangThai"] = "Trạng thái",
             ["GhiChu"] = "Ghi chú"
         });
 
         var activeCount = contracts.Count(c => c.TrangThai == TrangThaiHopDong.HieuLuc);
         var totalDeposit = contracts.Sum(c => c.TienCoc);
-        _lblSummary.Text = $"Tổng hợp đồng: {contracts.Count} | Đang hiệu lực: {activeCount} | Tổng tiền cọc: {totalDeposit:#,##0} đ";
+        _lblSummary.Text = $"Tổng hợp đồng: {contracts.Count}   •   Đang hiệu lực: {activeCount}   •   Tổng tiền cọc: {totalDeposit:#,##0} đ";
+
+        UiComponentFactory.ToggleEmptyState(_dgvContracts, _lblEmptyContracts);
 
         if (_dgvContracts.Rows.Count == 0)
         {
             _selectedContractId = null;
+            CapNhatTrangThaiNutXuLy(false);
             _dgvTransferHistory.DataSource = null;
+            UiComponentFactory.ToggleEmptyState(_dgvTransferHistory, _lblEmptyHistory, "Chưa chọn hợp đồng nào.");
         }
     }
 
     private void ChonHopDong()
     {
         if (_dgvContracts.CurrentRow is null)
+        {
+            CapNhatTrangThaiNutXuLy(false);
             return;
+        }
 
         _selectedContractId = Convert.ToInt32(_dgvContracts.CurrentRow.Cells["Id"].Value);
-        var history = _contractService.GetTransferHistory(_selectedContractId.Value);
+        CapNhatTrangThaiNutXuLy(true);
 
+        var history = _contractService.GetTransferHistory(_selectedContractId.Value);
         _dgvTransferHistory.DataSource = history.Select(h => new
         {
             h.Id,
@@ -318,29 +422,58 @@ public class frm020_nv_hop_dong : Form
             h.LyDo
         }).ToList();
 
-        DatTieuDeCot(_dgvTransferHistory, new Dictionary<string, string>
+        UiComponentFactory.ConfigureNumberColumn(_dgvTransferHistory, "Id", "ID", "0");
+        UiComponentFactory.SetHeaderTexts(_dgvTransferHistory, new Dictionary<string, string>
         {
-            ["Id"] = "ID",
             ["PhongCu"] = "Phòng cũ",
             ["PhongMoi"] = "Phòng mới",
             ["NgayChuyen"] = "Ngày chuyển",
             ["LyDo"] = "Lý do"
         });
+
+        UiComponentFactory.ToggleEmptyState(_dgvTransferHistory, _lblEmptyHistory, "Hợp đồng đang chọn chưa có lịch sử chuyển phòng.");
+    }
+
+    private void CapNhatTrangThaiNutXuLy(bool hasSelection)
+    {
+        _btnExtend.Enabled = hasSelection;
+        _btnTransfer.Enabled = hasSelection;
+        _btnTerminate.Enabled = hasSelection;
     }
 
     private void LapHopDong()
     {
+        _errorProvider.Clear();
+        var valid = true;
+
         if (string.IsNullOrWhiteSpace(_txtMaHopDong.Text))
         {
-            MessageBox.Show("Vui lòng nhập Mã hợp đồng.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
+            _errorProvider.SetError(_txtMaHopDong, "Vui lòng nhập mã hợp đồng.");
+            valid = false;
         }
 
-        if (_cboSinhVien.SelectedValue is not int svId || _cboPhong.SelectedValue is not int phongId)
+        if (_cboSinhVien.SelectedValue is not int svId)
         {
-            MessageBox.Show("Vui lòng chọn Sinh viên và Phòng còn trống.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return;
+            _errorProvider.SetError(_cboSinhVien, "Vui lòng chọn sinh viên.");
+            valid = false;
+            svId = 0;
         }
+
+        if (_cboPhong.SelectedValue is not int phongId)
+        {
+            _errorProvider.SetError(_cboPhong, "Không có phòng còn trống để lập hợp đồng.");
+            valid = false;
+            phongId = 0;
+        }
+
+        if (_dtpKetThuc.Value.Date <= _dtpBatDau.Value.Date)
+        {
+            _errorProvider.SetError(_dtpKetThuc, "Ngày kết thúc phải sau ngày bắt đầu.");
+            valid = false;
+        }
+
+        if (!valid)
+            return;
 
         try
         {
@@ -363,10 +496,7 @@ public class frm020_nv_hop_dong : Form
     private void GiaHanHopDong()
     {
         if (!_selectedContractId.HasValue)
-        {
-            MessageBox.Show("Vui lòng chọn hợp đồng cần gia hạn.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
-        }
 
         try
         {
@@ -382,9 +512,12 @@ public class frm020_nv_hop_dong : Form
 
     private void ChuyenPhong()
     {
-        if (!_selectedContractId.HasValue || _cboPhongChuyen.SelectedValue is not int phongMoiId)
+        if (!_selectedContractId.HasValue)
+            return;
+
+        if (_cboPhongChuyen.SelectedValue is not int phongMoiId)
         {
-            MessageBox.Show("Vui lòng chọn hợp đồng và phòng mới cần chuyển.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            _errorProvider.SetError(_cboPhongChuyen, "Không có phòng còn trống để chuyển.");
             return;
         }
 
@@ -404,10 +537,7 @@ public class frm020_nv_hop_dong : Form
     private void ThanhLyHopDong()
     {
         if (!_selectedContractId.HasValue)
-        {
-            MessageBox.Show("Vui lòng chọn hợp đồng cần thanh lý.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
-        }
 
         if (MessageBox.Show("Xác nhận thanh lý hợp đồng đang chọn?", "Xác nhận", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             return;
@@ -425,67 +555,46 @@ public class frm020_nv_hop_dong : Form
         }
     }
 
-    private static DataGridView CreateGrid()
+    private TextBox AddTextBox(Panel parent, string labelText, ref int y, string placeholder = "")
     {
-        var grid = new DataGridView
+        parent.Controls.Add(new Label
         {
-            Dock = DockStyle.Fill,
-            BackgroundColor = Color.White,
-            BorderStyle = BorderStyle.FixedSingle,
-            ReadOnly = true,
-            AllowUserToAddRows = false,
-            AllowUserToDeleteRows = false,
-            MultiSelect = false,
-            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells,
-            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
-            ScrollBars = ScrollBars.Both,
-            RowHeadersVisible = false
+            Text = labelText,
+            Font = DesignTokens.FontBodyBold,
+            ForeColor = DesignTokens.TextPrimary,
+            Location = new Point(16, y),
+            AutoSize = true
+        });
+        var tb = new TextBox
+        {
+            Location = new Point(16, y + 20),
+            Width = 314,
+            PlaceholderText = placeholder
         };
-        grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
-        return grid;
-    }
-
-    private static void DatTieuDeCot(DataGridView grid, Dictionary<string, string> headers)
-    {
-        foreach (var (colName, text) in headers)
-        {
-            if (grid.Columns[colName] is DataGridViewColumn col)
-                col.HeaderText = text;
-        }
-    }
-
-    private static TextBox AddTextBox(Panel parent, string labelText, ref int y)
-    {
-        parent.Controls.Add(new Label { Text = labelText, Location = new Point(14, y), AutoSize = true });
-        var tb = new TextBox { Location = new Point(14, y + 20), Width = 314 };
+        tb.TextChanged += (_, _) => _errorProvider.SetError(tb, string.Empty);
         parent.Controls.Add(tb);
         y += 50;
         return tb;
     }
 
-    private static ComboBox AddComboBox(Panel parent, string labelText, ref int y)
+    private ComboBox AddComboBox(Panel parent, string labelText, ref int y)
     {
-        parent.Controls.Add(new Label { Text = labelText, Location = new Point(14, y), AutoSize = true });
-        var cb = new ComboBox { Location = new Point(14, y + 20), Width = 314, DropDownStyle = ComboBoxStyle.DropDownList };
+        parent.Controls.Add(new Label
+        {
+            Text = labelText,
+            Font = DesignTokens.FontBodyBold,
+            ForeColor = DesignTokens.TextPrimary,
+            Location = new Point(16, y),
+            AutoSize = true
+        });
+        var cb = new ComboBox
+        {
+            Location = new Point(16, y + 20),
+            Width = 314,
+            DropDownStyle = ComboBoxStyle.DropDownList
+        };
         parent.Controls.Add(cb);
         y += 50;
         return cb;
-    }
-
-    private static Button CreateButton(string text, Point location, int width, Color backColor)
-    {
-        var btn = new Button
-        {
-            Text = text,
-            Location = location,
-            Size = new Size(width, 30),
-            BackColor = backColor,
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat,
-            Font = new Font("Segoe UI", 8.5F, FontStyle.Bold)
-        };
-        btn.FlatAppearance.BorderSize = 0;
-        return btn;
     }
 }
