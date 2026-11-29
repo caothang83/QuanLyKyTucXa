@@ -1,6 +1,7 @@
 using QuanLyKyTucXa.BLL.Services;
 using QuanLyKyTucXa.Domain.Entities;
 using QuanLyKyTucXa.Domain.Exceptions;
+using QuanLyKyTucXa.UI.Theme;
 
 namespace QuanLyKyTucXa.UI.Forms;
 
@@ -11,11 +12,14 @@ public class frm000_dang_nhap : Form
 {
     private readonly AuthService _authService;
 
+    private ErrorProvider _errorProvider = null!;
+    private Panel _card = null!;
     private TextBox _txtUsername = null!;
     private TextBox _txtPassword = null!;
     private CheckBox _chkShowPassword = null!;
     private Button _btnLogin = null!;
     private Button _btnLogout = null!;
+    private Panel _statusBanner = null!;
     private Label _lblStatus = null!;
 
     public NguoiDung? AuthenticatedUser { get; private set; }
@@ -29,53 +33,76 @@ public class frm000_dang_nhap : Form
 
     private void InitializeLayout()
     {
-        Text = "Đăng nhập hệ thống";
-        BackColor = Color.FromArgb(245, 247, 250);
-        Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
+        UiComponentFactory.ApplyFormDefaults(this, "Đăng nhập hệ thống");
+        _errorProvider = UiComponentFactory.CreateErrorProvider(this);
 
-        var card = new Panel
+        _card = UiComponentFactory.CreateCardPanel(new Padding(0));
+        _card.Size = new Size(432, 396);
+
+        var accentBar = new Panel
         {
-            Size = new Size(420, 320),
-            BackColor = Color.White,
-            BorderStyle = BorderStyle.FixedSingle,
-            Padding = new Padding(28)
+            Dock = DockStyle.Top,
+            Height = 4,
+            BackColor = DesignTokens.Primary
+        };
+
+        var body = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(DesignTokens.Space6)
         };
 
         var lblHeader = new Label
         {
-            Text = "ĐĂNG NHẬP HỆ THỐNG KTX",
-            Font = new Font("Segoe UI", 13F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(30, 58, 138),
-            AutoSize = false,
-            Size = new Size(360, 32),
-            Location = new Point(28, 22),
-            TextAlign = ContentAlignment.MiddleCenter
+            Text = "Đăng nhập hệ thống KTX",
+            Font = DesignTokens.FontPageTitle,
+            ForeColor = DesignTokens.TextHeading,
+            Location = new Point(24, 18),
+            Size = new Size(380, 30),
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+
+        var lblSubtitle = new Label
+        {
+            Text = "Nhập tài khoản quản trị, quản lý phòng hoặc kế toán để tiếp tục.",
+            Font = DesignTokens.FontCaption,
+            ForeColor = DesignTokens.TextSecondary,
+            Location = new Point(24, 48),
+            Size = new Size(380, 20)
         };
 
         var lblUser = new Label
         {
-            Text = "Tên đăng nhập:",
-            Location = new Point(28, 70),
+            Text = "Tên đăng nhập (*)",
+            Font = DesignTokens.FontBodyBold,
+            ForeColor = DesignTokens.TextPrimary,
+            Location = new Point(24, 84),
             AutoSize = true
         };
         _txtUsername = new TextBox
         {
-            Location = new Point(28, 94),
-            Size = new Size(360, 28)
+            Location = new Point(24, 108),
+            Size = new Size(364, DesignTokens.InputHeight),
+            PlaceholderText = "Ví dụ: admin, qlphong, ketoan..."
         };
+        _txtUsername.TextChanged += (_, _) => _errorProvider.SetError(_txtUsername, string.Empty);
 
         var lblPass = new Label
         {
-            Text = "Mật khẩu:",
-            Location = new Point(28, 134),
+            Text = "Mật khẩu (*)",
+            Font = DesignTokens.FontBodyBold,
+            ForeColor = DesignTokens.TextPrimary,
+            Location = new Point(24, 150),
             AutoSize = true
         };
         _txtPassword = new TextBox
         {
-            Location = new Point(28, 158),
-            Size = new Size(360, 28),
-            UseSystemPasswordChar = true
+            Location = new Point(24, 174),
+            Size = new Size(364, DesignTokens.InputHeight),
+            UseSystemPasswordChar = true,
+            PlaceholderText = "Nhập mật khẩu tài khoản"
         };
+        _txtPassword.TextChanged += (_, _) => _errorProvider.SetError(_txtPassword, string.Empty);
         _txtPassword.KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Enter)
@@ -87,8 +114,9 @@ public class frm000_dang_nhap : Form
 
         _chkShowPassword = new CheckBox
         {
-            Text = "Hiện mật khẩu",
-            Location = new Point(28, 194),
+            Text = "Hiển thị mật khẩu",
+            ForeColor = DesignTokens.TextSecondary,
+            Location = new Point(24, 210),
             AutoSize = true
         };
         _chkShowPassword.CheckedChanged += (_, _) =>
@@ -96,76 +124,91 @@ public class frm000_dang_nhap : Form
             _txtPassword.UseSystemPasswordChar = !_chkShowPassword.Checked;
         };
 
-        _btnLogin = new Button
-        {
-            Text = "Đăng nhập",
-            Location = new Point(28, 228),
-            Size = new Size(172, 36),
-            BackColor = Color.FromArgb(30, 58, 138),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat,
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold)
-        };
-        _btnLogin.FlatAppearance.BorderSize = 0;
+        // 1 Primary Action duy nhất nổi bật
+        _btnLogin = UiComponentFactory.CreatePrimaryButton("Đăng nhập", width: 364, height: 38);
+        _btnLogin.Location = new Point(24, 246);
         _btnLogin.Click += (_, _) => ThucHienDangNhap();
 
-        _btnLogout = new Button
-        {
-            Text = "Đăng xuất",
-            Location = new Point(216, 228),
-            Size = new Size(172, 36),
-            BackColor = Color.FromArgb(220, 38, 38),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat,
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold)
-        };
-        _btnLogout.FlatAppearance.BorderSize = 0;
+        // Nút phụ đăng xuất chỉ hiển thị khi đã đăng nhập
+        _btnLogout = UiComponentFactory.CreateDangerOutlineButton("Đăng xuất tài khoản hiện tại", width: 364, height: 34);
+        _btnLogout.Location = new Point(24, 294);
+        _btnLogout.Visible = false;
         _btnLogout.Click += (_, _) => ThucHienDangXuat();
 
+        _statusBanner = new Panel
+        {
+            Location = new Point(24, 338),
+            Size = new Size(364, 34),
+            BackColor = DesignTokens.MutedSurface,
+            Padding = new Padding(DesignTokens.Space2, 0, DesignTokens.Space2, 0)
+        };
         _lblStatus = new Label
         {
-            Location = new Point(28, 276),
-            Size = new Size(360, 28),
-            ForeColor = Color.FromArgb(75, 85, 99),
+            Dock = DockStyle.Fill,
+            Font = DesignTokens.FontCaptionBold,
+            ForeColor = DesignTokens.TextSecondary,
             TextAlign = ContentAlignment.MiddleCenter
         };
+        _statusBanner.Controls.Add(_lblStatus);
 
-        card.Controls.AddRange(new Control[]
+        body.Controls.AddRange(new Control[]
         {
-            lblHeader, lblUser, _txtUsername, lblPass, _txtPassword,
-            _chkShowPassword, _btnLogin, _btnLogout, _lblStatus
+            lblHeader, lblSubtitle, lblUser, _txtUsername, lblPass, _txtPassword,
+            _chkShowPassword, _btnLogin, _btnLogout, _statusBanner
         });
 
-        Controls.Add(card);
+        _card.Controls.Add(body);
+        _card.Controls.Add(accentBar);
+        Controls.Add(_card);
 
-        Resize += (_, _) =>
-        {
-            card.Location = new Point(
-                Math.Max(16, (ClientSize.Width - card.Width) / 2),
-                Math.Max(16, (ClientSize.Height - card.Height) / 2));
-        };
-        card.Location = new Point(200, 100);
+        Resize += (_, _) => CenterCard();
+        Load += (_, _) => CenterCard();
+        CenterCard();
         AcceptButton = _btnLogin;
+    }
+
+    private void CenterCard()
+    {
+        _card.Location = new Point(
+            Math.Max(DesignTokens.Space4, (ClientSize.Width - _card.Width) / 2),
+            Math.Max(DesignTokens.Space4, (ClientSize.Height - _card.Height) / 2));
+    }
+
+    private bool ValidateLoginInputs()
+    {
+        _errorProvider.Clear();
+        var isValid = true;
+
+        if (string.IsNullOrWhiteSpace(_txtUsername.Text))
+        {
+            _errorProvider.SetError(_txtUsername, "Vui lòng nhập tên đăng nhập.");
+            isValid = false;
+        }
+
+        if (string.IsNullOrWhiteSpace(_txtPassword.Text))
+        {
+            _errorProvider.SetError(_txtPassword, "Vui lòng nhập mật khẩu.");
+            isValid = false;
+        }
+
+        if (!isValid)
+        {
+            if (string.IsNullOrWhiteSpace(_txtUsername.Text))
+                _txtUsername.Focus();
+            else
+                _txtPassword.Focus();
+        }
+
+        return isValid;
     }
 
     private void ThucHienDangNhap()
     {
+        if (!ValidateLoginInputs())
+            return;
+
         var username = _txtUsername.Text.Trim();
         var password = _txtPassword.Text;
-
-        if (string.IsNullOrWhiteSpace(username))
-        {
-            MessageBox.Show("Vui lòng nhập tên đăng nhập.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            _txtUsername.Focus();
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(password))
-        {
-            MessageBox.Show("Vui lòng nhập mật khẩu.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            _txtPassword.Focus();
-            return;
-        }
 
         try
         {
@@ -176,13 +219,14 @@ public class frm000_dang_nhap : Form
             CapNhatTrangThaiHienTai();
 
             MessageBox.Show(
-                $"Đăng nhập thành công!\nXin chào {user.HoTen} ({user.LoaiVaiTro}).",
+                $"Đăng nhập thành công!\nXin chào {user.HoTen} ({DisplayTextFormatter.FormatVaiTro(user.LoaiVaiTro)}).",
                 "Đăng nhập thành công",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
         }
         catch (DomainException ex)
         {
+            _errorProvider.SetError(_txtPassword, ex.Message);
             MessageBox.Show(ex.Message, "Đăng nhập thất bại", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             _txtPassword.SelectAll();
             _txtPassword.Focus();
@@ -211,14 +255,18 @@ public class frm000_dang_nhap : Form
         var current = _authService.CurrentUser;
         if (current is not null)
         {
-            _lblStatus.Text = $"Đang đăng nhập: {current.HoTen} ({current.LoaiVaiTro})";
-            _lblStatus.ForeColor = Color.FromArgb(22, 101, 52);
+            _lblStatus.Text = $"Đang đăng nhập: {current.HoTen} — {DisplayTextFormatter.FormatVaiTro(current.LoaiVaiTro)}";
+            _lblStatus.ForeColor = DesignTokens.SuccessText;
+            _statusBanner.BackColor = DesignTokens.SuccessSoft;
+            _btnLogout.Visible = true;
             _btnLogout.Enabled = true;
         }
         else
         {
             _lblStatus.Text = "Chưa có tài khoản đăng nhập.";
-            _lblStatus.ForeColor = Color.FromArgb(107, 114, 128);
+            _lblStatus.ForeColor = DesignTokens.TextSecondary;
+            _statusBanner.BackColor = DesignTokens.MutedSurface;
+            _btnLogout.Visible = false;
             _btnLogout.Enabled = false;
         }
     }
