@@ -14,4 +14,8 @@ public interface IContractQueryService
     int CountActiveStudents();
     int CountTotalBeds();
     int CountOccupiedBeds();
+
+    IReadOnlyList<BuildingLookupItem> GetBuildingLookups();
+    IReadOnlyList<RoomLookupItem> GetRoomLookups(int? toaNhaId = null);
+    IReadOnlyList<ActiveContractLookupItem> GetActiveContractLookups();
 }
