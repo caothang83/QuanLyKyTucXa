@@ -2,11 +2,13 @@ using QuanLyKyTucXa.BLL.DTOs;
 using QuanLyKyTucXa.BLL.Patterns.Factory;
 using QuanLyKyTucXa.BLL.Services;
 using QuanLyKyTucXa.Domain.Exceptions;
+using QuanLyKyTucXa.UI.Theme;
 
 namespace QuanLyKyTucXa.UI.Forms.BaoCao;
 
 /// <summary>
-/// Dashboard tổng hợp liên phân hệ đối chiếu số liệu TV1 (Lưu trú) ↔ TV2 (Tài chính) (frm032).
+/// Dashboard tổng hợp liên phân hệ đối chiếu số liệu Lưu trú ↔ Tài chính (frm032),
+/// chuẩn hóa theo DesignTokens & ChartRenderer.
 /// </summary>
 public class frm032_bc_dashboard_tong_hop : Form
 {
@@ -26,6 +28,7 @@ public class frm032_bc_dashboard_tong_hop : Form
 
     private Panel _chartPanel = null!;
     private DataGridView _dgvRecent6 = null!;
+    private Label _lblEmptyRecent = null!;
 
     public frm032_bc_dashboard_tong_hop(ReportService reportService, ReportExporterFactory exporterFactory)
     {
@@ -38,65 +41,64 @@ public class frm032_bc_dashboard_tong_hop : Form
 
     private void InitializeLayout()
     {
-        Text = "Dashboard Tổng Hợp Liên Phân Hệ";
-        BackColor = Color.FromArgb(245, 247, 250);
-        Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
-        Padding = new Padding(12);
+        UiComponentFactory.ApplyFormDefaults(this, "Dashboard Tổng Hợp Liên Phân Hệ");
 
         // 1. Thanh chọn kỳ & nút xuất (Top)
-        var topBar = new Panel { Dock = DockStyle.Top, Height = 52, BackColor = Color.White, Padding = new Padding(10) };
-
-        var lblKy = new Label { Text = "Kỳ đối chiếu (Tháng/Năm):", AutoSize = true, Location = new Point(12, 16) };
+        var filterBar = UiComponentFactory.CreateFilterFlowBar();
+        var lblKy = UiComponentFactory.CreateFilterLabel("Kỳ đối chiếu (Tháng/Năm):");
         _numThang = new NumericUpDown
         {
-            Location = new Point(190, 12),
             Width = 56,
             Minimum = 1,
             Maximum = 12,
-            Value = DateTime.Today.Month
+            Value = DateTime.Today.Month,
+            Margin = new Padding(DesignTokens.Space1, DesignTokens.Space2, DesignTokens.Space1, DesignTokens.Space2)
         };
         _numNam = new NumericUpDown
         {
-            Location = new Point(252, 12),
             Width = 76,
             Minimum = 2000,
             Maximum = 2100,
-            Value = DateTime.Today.Year
+            Value = DateTime.Today.Year,
+            Margin = new Padding(DesignTokens.Space1, DesignTokens.Space2, DesignTokens.Space2, DesignTokens.Space2)
         };
 
-        var btnRefresh = CreateButton("Làm mới", new Point(342, 10), Color.FromArgb(37, 99, 235), 96);
+        var btnRefresh = UiComponentFactory.CreatePrimaryButton("Làm mới", 96, DesignTokens.ButtonHeightSm);
+        btnRefresh.Margin = new Padding(DesignTokens.Space1, DesignTokens.Space1 + 2, DesignTokens.Space1, DesignTokens.Space1);
         btnRefresh.Click += (_, _) => LoadDashboard();
 
-        var btnExcel = CreateButton("Xuất Excel", new Point(448, 10), Color.FromArgb(22, 163, 74), 100);
+        var btnExcel = UiComponentFactory.CreateSecondaryButton("Xuất Excel", 100, DesignTokens.ButtonHeightSm);
+        btnExcel.Margin = new Padding(DesignTokens.Space1, DesignTokens.Space1 + 2, DesignTokens.Space1, DesignTokens.Space1);
         btnExcel.Click += (_, _) => ExportDashboard(ReportExportFormat.Excel);
 
-        var btnPdf = CreateButton("Xuất PDF", new Point(558, 10), Color.FromArgb(220, 38, 38), 96);
+        var btnPdf = UiComponentFactory.CreateSecondaryButton("Xuất PDF", 96, DesignTokens.ButtonHeightSm);
+        btnPdf.Margin = new Padding(DesignTokens.Space1, DesignTokens.Space1 + 2, DesignTokens.Space1, DesignTokens.Space1);
         btnPdf.Click += (_, _) => ExportDashboard(ReportExportFormat.Pdf);
 
-        topBar.Controls.AddRange(new Control[] { lblKy, _numThang, _numNam, btnRefresh, btnExcel, btnPdf });
+        filterBar.Controls.AddRange(new Control[] { lblKy, _numThang, _numNam, btnRefresh, btnExcel, btnPdf });
 
-        // 2. Lưới 6 thẻ KPI đối chiếu TV1 <-> TV2 (Top)
+        // 2. Lưới 6 thẻ KPI đối chiếu Lưu trú <-> Tài chính (Top)
         var kpiLayout = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
-            Height = 110,
+            Height = 116,
             ColumnCount = 6,
             RowCount = 1,
-            Padding = new Padding(0, 10, 0, 10)
+            Padding = new Padding(0, DesignTokens.Space2, 0, DesignTokens.Space2)
         };
         for (var i = 0; i < 6; i++)
         {
             kpiLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 6f));
         }
 
-        kpiLayout.Controls.Add(CreateKpiCard("SV ĐANG LƯU TRÚ (TV1)", Color.FromArgb(30, 58, 138), out _lblValSvDangO), 0, 0);
-        kpiLayout.Controls.Add(CreateKpiCard("GIƯỜNG DÙNG / TỔNG (TV1)", Color.FromArgb(14, 116, 144), out _lblValGiuong), 1, 0);
-        kpiLayout.Controls.Add(CreateKpiCard("TỶ LỆ LẤP ĐẦY (TV1)", Color.FromArgb(79, 70, 229), out _lblValTyLeLapDay), 2, 0);
-        kpiLayout.Controls.Add(CreateKpiCard("DOANH THU KỲ (TV2)", Color.FromArgb(22, 163, 74), out _lblValDoanhThu), 3, 0);
-        kpiLayout.Controls.Add(CreateKpiCard("TỔNG CÔNG NỢ (TV2)", Color.FromArgb(217, 119, 6), out _lblValCongNo), 4, 0);
-        kpiLayout.Controls.Add(CreateKpiCard("HÓA ĐƠN QUÁ HẠN (TV2)", Color.FromArgb(220, 38, 38), out _lblValQuaHan), 5, 0);
+        kpiLayout.Controls.Add(CreateKpiCard("SV ĐANG LƯU TRÚ", "Phân hệ Lưu trú", DesignTokens.Primary, out _lblValSvDangO), 0, 0);
+        kpiLayout.Controls.Add(CreateKpiCard("GIƯỜNG ĐANG DÙNG", "Phân hệ Lưu trú", Color.FromArgb(14, 116, 144), out _lblValGiuong), 1, 0);
+        kpiLayout.Controls.Add(CreateKpiCard("TỶ LỆ LẤP ĐẦY", "Phân hệ Lưu trú", Color.FromArgb(79, 70, 229), out _lblValTyLeLapDay), 2, 0);
+        kpiLayout.Controls.Add(CreateKpiCard("DOANH THU KỲ", "Phân hệ Tài chính", DesignTokens.Success, out _lblValDoanhThu), 3, 0);
+        kpiLayout.Controls.Add(CreateKpiCard("TỔNG CÔNG NỢ", "Phân hệ Tài chính", DesignTokens.Warning, out _lblValCongNo), 4, 0);
+        kpiLayout.Controls.Add(CreateKpiCard("HÓA ĐƠN QUÁ HẠN", "Phân hệ Tài chính", DesignTokens.Danger, out _lblValQuaHan), 5, 0);
 
-        // 3. Khu vực biểu đồ & bảng đối chiếu 6 tháng gần nhất (Fill)
+        // 3. Biểu đồ ghép 6 tháng + Bảng đối chiếu (Fill)
         var split = new SplitContainer
         {
             Dock = DockStyle.Fill,
@@ -104,53 +106,36 @@ public class frm032_bc_dashboard_tong_hop : Form
             SplitterDistance = 240
         };
 
-        _chartPanel = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Color.White,
-            BorderStyle = BorderStyle.FixedSingle
-        };
+        _chartPanel = UiComponentFactory.CreateCardPanel(new Padding(1));
+        _chartPanel.Dock = DockStyle.Fill;
         _chartPanel.Paint += (_, e) => DrawRecent6Chart(e.Graphics, _chartPanel.ClientRectangle);
         _chartPanel.Resize += (_, _) => _chartPanel.Invalidate();
         split.Panel1.Controls.Add(_chartPanel);
 
-        _dgvRecent6 = new DataGridView
-        {
-            Dock = DockStyle.Fill,
-            BackgroundColor = Color.White,
-            BorderStyle = BorderStyle.FixedSingle,
-            AutoGenerateColumns = false,
-            AllowUserToAddRows = false,
-            AllowUserToDeleteRows = false,
-            ReadOnly = true,
-            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            RowHeadersVisible = false,
-            ScrollBars = ScrollBars.Both,
-            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
-        };
-        _dgvRecent6.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
+        _dgvRecent6 = UiComponentFactory.CreateDataGridView(DataGridViewAutoSizeColumnsMode.Fill);
         _dgvRecent6.Columns.AddRange(
             new DataGridViewTextBoxColumn { Name = "Ky", HeaderText = "Kỳ", DataPropertyName = "Ky", FillWeight = 12, MinimumWidth = 75 },
             new DataGridViewTextBoxColumn { Name = "SoHoaDon", HeaderText = "Số hóa đơn", DataPropertyName = "SoHoaDon", FillWeight = 12, MinimumWidth = 85 },
-            CreateMoneyCol("TongPhatSinh", "Phát sinh (VNĐ)", "TongPhatSinh", 22, 120),
-            CreateMoneyCol("TongDaThu", "Thực thu (VNĐ)", "TongDaThu", 22, 120),
-            CreateMoneyCol("TongConNo", "Còn nợ (VNĐ)", "TongConNo", 20, 115),
-            new DataGridViewTextBoxColumn
-            {
-                Name = "TyLeThu",
-                HeaderText = "Tỷ lệ thu (%)",
-                DataPropertyName = "TyLeThu",
-                FillWeight = 12,
-                MinimumWidth = 95,
-                DefaultCellStyle = new DataGridViewCellStyle { Format = "0.0", Alignment = DataGridViewContentAlignment.MiddleRight }
-            }
+            new DataGridViewTextBoxColumn { Name = "TongPhatSinh", HeaderText = "Phát sinh (VNĐ)", DataPropertyName = "TongPhatSinh", FillWeight = 22, MinimumWidth = 120 },
+            new DataGridViewTextBoxColumn { Name = "TongDaThu", HeaderText = "Thực thu (VNĐ)", DataPropertyName = "TongDaThu", FillWeight = 22, MinimumWidth = 120 },
+            new DataGridViewTextBoxColumn { Name = "TongConNo", HeaderText = "Còn nợ (VNĐ)", DataPropertyName = "TongConNo", FillWeight = 20, MinimumWidth = 115 },
+            new DataGridViewTextBoxColumn { Name = "TyLeThu", HeaderText = "Tỷ lệ thu (%)", DataPropertyName = "TyLeThu", FillWeight = 12, MinimumWidth = 95 }
         );
-        split.Panel2.Controls.Add(_dgvRecent6);
+        UiComponentFactory.ConfigureNumberColumn(_dgvRecent6, "SoHoaDon", "Số hóa đơn");
+        UiComponentFactory.ConfigureMoneyColumn(_dgvRecent6, "TongPhatSinh", "Phát sinh (VNĐ)");
+        UiComponentFactory.ConfigureMoneyColumn(_dgvRecent6, "TongDaThu", "Thực thu (VNĐ)");
+        UiComponentFactory.ConfigureMoneyColumn(_dgvRecent6, "TongConNo", "Còn nợ (VNĐ)");
+        UiComponentFactory.ConfigureNumberColumn(_dgvRecent6, "TyLeThu", "Tỷ lệ thu (%)", "0.0");
+
+        var gridCard = UiComponentFactory.CreateCardPanel(new Padding(1));
+        gridCard.Dock = DockStyle.Fill;
+        gridCard.Controls.Add(_dgvRecent6);
+        _lblEmptyRecent = UiComponentFactory.CreateEmptyStateOverlay(gridCard, "Chưa có dữ liệu 6 tháng gần nhất.");
+        split.Panel2.Controls.Add(gridCard);
 
         Controls.Add(split);
         Controls.Add(kpiLayout);
-        Controls.Add(topBar);
+        Controls.Add(filterBar);
     }
 
     private void LoadDashboard()
@@ -167,6 +152,7 @@ public class frm032_bc_dashboard_tong_hop : Form
             _lblValQuaHan.Text = $"{_currentSummary.SoHoaDonQuaHan:#,##0} HĐ";
 
             _dgvRecent6.DataSource = _currentSummary.DoanhThu6ThangGanNhat.ToList();
+            UiComponentFactory.ToggleEmptyState(_dgvRecent6, _lblEmptyRecent);
             _chartPanel.Invalidate();
         }
         catch (Exception ex)
@@ -177,47 +163,25 @@ public class frm032_bc_dashboard_tong_hop : Form
 
     private void DrawRecent6Chart(Graphics g, Rectangle bounds)
     {
-        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-        g.Clear(Color.White);
+        var data = _currentSummary?.DoanhThu6ThangGanNhat
+            .Select(x => (
+                x.Ky,
+                Math.Round(x.TongDaThu / 1_000_000m, 2),
+                Math.Round(x.TongConNo / 1_000_000m, 2)))
+            .ToList()
+            ?? new List<(string, decimal, decimal)>();
 
-        using var titleFont = new Font("Segoe UI", 10F, FontStyle.Bold);
-        using var axisFont = new Font("Segoe UI", 8.5F);
-        using var textBrush = new SolidBrush(Color.FromArgb(55, 65, 81));
-        using var thuBrush = new SolidBrush(Color.FromArgb(22, 163, 74));
-        using var noBrush = new SolidBrush(Color.FromArgb(234, 88, 12));
-        using var axisPen = new Pen(Color.FromArgb(203, 213, 225), 1f);
-
-        g.DrawString("Xu hướng Doanh thu thực thu (xanh) & Công nợ (cam) 6 tháng gần nhất", titleFont, textBrush, 14, 10);
-
-        if (_currentSummary is null || _currentSummary.DoanhThu6ThangGanNhat.Count == 0)
-            return;
-
-        var data = _currentSummary.DoanhThu6ThangGanNhat;
-        var left = 56;
-        var right = bounds.Width - 20;
-        var top = 40;
-        var bottom = bounds.Height - 32;
-        if (right <= left || bottom <= top)
-            return;
-
-        g.DrawLine(axisPen, left, bottom, right, bottom);
-        g.DrawLine(axisPen, left, top, left, bottom);
-
-        var maxVal = Math.Max(1m, data.Max(x => Math.Max(x.TongDaThu, x.TongConNo)));
-        var slotW = (float)(right - left) / data.Count;
-        var barW = Math.Max(12f, slotW * 0.28f);
-
-        for (var i = 0; i < data.Count; i++)
-        {
-            var item = data[i];
-            var hThu = (float)(item.TongDaThu / maxVal) * (bottom - top - 16);
-            var hNo = (float)(item.TongConNo / maxVal) * (bottom - top - 16);
-
-            var groupX = left + i * slotW + (slotW - barW * 2 - 4) / 2f;
-            g.FillRectangle(thuBrush, groupX, bottom - hThu, barW, hThu);
-            g.FillRectangle(noBrush, groupX + barW + 4, bottom - hNo, barW, hNo);
-            g.DrawString(item.Ky, axisFont, textBrush, groupX, bottom + 6);
-        }
+        ChartRenderer.DrawGroupedBarChart(
+            g,
+            bounds,
+            "Xu hướng Doanh thu thực thu & Công nợ 6 tháng gần nhất",
+            data,
+            "Thực thu",
+            DesignTokens.Success,
+            "Còn nợ",
+            DesignTokens.Warning,
+            "Triệu VNĐ",
+            "0.#");
     }
 
     private void ExportDashboard(ReportExportFormat format)
@@ -240,12 +204,12 @@ public class frm032_bc_dashboard_tong_hop : Form
             var headers = new[] { "Chỉ tiêu đối chiếu", "Giá trị", "Nguồn phân hệ" };
             var rows = new List<IReadOnlyList<string>>
             {
-                new[] { "Sinh viên đang lưu trú", _currentSummary.SoSinhVienDangO.ToString("#,##0"), "TV1 - Lưu trú" },
-                new[] { "Giường đang sử dụng / Tổng giường", $"{_currentSummary.SoGiuongDangSuDung:#,##0} / {_currentSummary.TongSoGiuong:#,##0}", "TV1 - Lưu trú" },
-                new[] { "Tỷ lệ lấp đầy (%)", $"{_currentSummary.TyLeLapDay:0.0}%", "TV1 - Lưu trú" },
-                new[] { $"Doanh thu kỳ {_currentSummary.Thang:D2}/{_currentSummary.Nam} (VNĐ)", _currentSummary.DoanhThuThang.ToString("#,##0"), "TV2 - Tài chính" },
-                new[] { "Tổng công nợ hiện tại (VNĐ)", _currentSummary.TongCongNo.ToString("#,##0"), "TV2 - Tài chính" },
-                new[] { "Số hóa đơn quá hạn", _currentSummary.SoHoaDonQuaHan.ToString("#,##0"), "TV2 - Tài chính" }
+                new[] { "Sinh viên đang lưu trú", _currentSummary.SoSinhVienDangO.ToString("#,##0"), "Lưu trú" },
+                new[] { "Giường đang sử dụng / Tổng giường", $"{_currentSummary.SoGiuongDangSuDung:#,##0} / {_currentSummary.TongSoGiuong:#,##0}", "Lưu trú" },
+                new[] { "Tỷ lệ lấp đầy (%)", $"{_currentSummary.TyLeLapDay:0.0}%", "Lưu trú" },
+                new[] { $"Doanh thu kỳ {_currentSummary.Thang:D2}/{_currentSummary.Nam} (VNĐ)", _currentSummary.DoanhThuThang.ToString("#,##0"), "Tài chính" },
+                new[] { "Tổng công nợ hiện tại (VNĐ)", _currentSummary.TongCongNo.ToString("#,##0"), "Tài chính" },
+                new[] { "Số hóa đơn quá hạn", _currentSummary.SoHoaDonQuaHan.ToString("#,##0"), "Tài chính" }
             };
 
             exporter.Export(
@@ -262,73 +226,47 @@ public class frm032_bc_dashboard_tong_hop : Form
         }
     }
 
-    private static Panel CreateKpiCard(string title, Color accentColor, out Label valueLabel)
+    private static Panel CreateKpiCard(string title, string subtitle, Color accentColor, out Label valueLabel)
     {
-        var card = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Color.White,
-            Margin = new Padding(4, 0, 4, 0),
-            Padding = new Padding(10)
-        };
+        var card = UiComponentFactory.CreateCardPanel(new Padding(DesignTokens.Space3, DesignTokens.Space2, DesignTokens.Space3, DesignTokens.Space2));
+        card.Dock = DockStyle.Fill;
+        card.Margin = new Padding(4, 0, 4, 0);
 
-        var bar = new Panel { Dock = DockStyle.Top, Height = 4, BackColor = accentColor };
+        var bar = new Panel { Dock = DockStyle.Top, Height = 3, BackColor = accentColor };
         var lblTitle = new Label
         {
             Text = title,
             Dock = DockStyle.Top,
-            Height = 24,
-            Font = new Font("Segoe UI", 8F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(100, 116, 139),
+            Height = 20,
+            Font = DesignTokens.FontCaptionBold,
+            ForeColor = DesignTokens.TextSecondary,
             TextAlign = ContentAlignment.BottomLeft
+        };
+
+        var lblSub = new Label
+        {
+            Text = subtitle,
+            Dock = DockStyle.Bottom,
+            Height = 16,
+            Font = DesignTokens.FontCaption,
+            ForeColor = DesignTokens.TextSecondary,
+            TextAlign = ContentAlignment.TopLeft
         };
 
         valueLabel = new Label
         {
             Text = "0",
             Dock = DockStyle.Fill,
-            Font = new Font("Segoe UI", 14F, FontStyle.Bold),
+            Font = DesignTokens.FontKpiValue,
             ForeColor = accentColor,
             TextAlign = ContentAlignment.MiddleLeft
         };
 
         card.Controls.Add(valueLabel);
+        card.Controls.Add(lblSub);
         card.Controls.Add(lblTitle);
         card.Controls.Add(bar);
         return card;
-    }
-
-    private static DataGridViewTextBoxColumn CreateMoneyCol(
-        string name,
-        string header,
-        string prop,
-        float weight,
-        int minWidth = 110)
-    {
-        return new DataGridViewTextBoxColumn
-        {
-            Name = name,
-            HeaderText = header,
-            DataPropertyName = prop,
-            FillWeight = weight,
-            MinimumWidth = minWidth,
-            DefaultCellStyle = new DataGridViewCellStyle { Format = "#,##0", Alignment = DataGridViewContentAlignment.MiddleRight }
-        };
-    }
-
-    private static Button CreateButton(string text, Point loc, Color color, int width)
-    {
-        var btn = new Button
-        {
-            Text = text,
-            Location = loc,
-            Size = new Size(width, 32),
-            BackColor = color,
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
-        };
-        btn.FlatAppearance.BorderSize = 0;
-        return btn;
     }
 
     private static void ShowError(Exception ex)

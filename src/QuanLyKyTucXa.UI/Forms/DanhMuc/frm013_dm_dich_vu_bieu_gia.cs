@@ -1,21 +1,24 @@
 using QuanLyKyTucXa.BLL.Services;
 using QuanLyKyTucXa.Domain.Entities;
 using QuanLyKyTucXa.Domain.Exceptions;
+using QuanLyKyTucXa.UI.Theme;
 
 namespace QuanLyKyTucXa.UI.Forms.DanhMuc;
 
 /// <summary>
-/// Form quản lý danh mục dịch vụ và biểu giá (TV2 - frm013).
+/// Form quản lý danh mục dịch vụ và biểu giá (TV2 - frm013), chuẩn hóa theo Design System.
 /// </summary>
 public class frm013_dm_dich_vu_bieu_gia : Form
 {
     private readonly ServiceCatalogService _serviceCatalogService;
     private int? _selectedId;
 
+    private ErrorProvider _errorProvider = null!;
     private TextBox _txtSearch = null!;
     private CheckBox _chkOnlyActive = null!;
-    private Button _btnSearch = null!;
+    private Label _lblSummary = null!;
     private DataGridView _dgvDichVu = null!;
+    private Label _lblEmpty = null!;
 
     private TextBox _txtMaDichVu = null!;
     private TextBox _txtTenDichVu = null!;
@@ -38,22 +41,18 @@ public class frm013_dm_dich_vu_bieu_gia : Form
 
     private void InitializeLayout()
     {
-        Text = "Danh mục Dịch vụ & Biểu giá";
-        BackColor = Color.FromArgb(245, 247, 250);
-        Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
-        Padding = new Padding(12);
+        UiComponentFactory.ApplyFormDefaults(this, "Danh mục Dịch vụ & Biểu giá");
+        _errorProvider = UiComponentFactory.CreateErrorProvider(this);
 
-        // 1. Thanh tìm kiếm (Top)
-        var filterPanel = new Panel
+        // 1. Thanh lọc FlowLayoutPanel (Top)
+        var filterBar = UiComponentFactory.CreateFilterFlowBar();
+        var lblSearch = UiComponentFactory.CreateFilterLabel("Tìm kiếm:");
+        _txtSearch = new TextBox
         {
-            Dock = DockStyle.Top,
-            Height = 52,
-            BackColor = Color.White,
-            Padding = new Padding(12, 10, 12, 10)
+            Width = 250,
+            PlaceholderText = "Mã, tên dịch vụ hoặc đơn vị tính...",
+            Margin = new Padding(DesignTokens.Space1, DesignTokens.Space2, DesignTokens.Space2, DesignTokens.Space2)
         };
-
-        var lblSearch = new Label { Text = "Tìm kiếm:", AutoSize = true, Location = new Point(12, 16) };
-        _txtSearch = new TextBox { Location = new Point(84, 12), Width = 260, PlaceholderText = "Nhập mã, tên dịch vụ hoặc đơn vị tính..." };
         _txtSearch.KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Enter)
@@ -63,46 +62,56 @@ public class frm013_dm_dich_vu_bieu_gia : Form
             }
         };
 
-        _chkOnlyActive = new CheckBox { Text = "Chỉ hiện đang áp dụng", AutoSize = true, Location = new Point(360, 15) };
+        _chkOnlyActive = new CheckBox
+        {
+            Text = "Chỉ hiện đang áp dụng",
+            AutoSize = true,
+            Margin = new Padding(DesignTokens.Space2, DesignTokens.Space2 + 3, DesignTokens.Space2, DesignTokens.Space2)
+        };
         _chkOnlyActive.CheckedChanged += (_, _) => LoadData();
 
-        _btnSearch = new Button
-        {
-            Text = "Tìm kiếm",
-            Location = new Point(540, 10),
-            Size = new Size(96, 30),
-            BackColor = Color.FromArgb(37, 99, 235),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
-        };
-        _btnSearch.FlatAppearance.BorderSize = 0;
-        _btnSearch.Click += (_, _) => LoadData();
+        var btnSearch = UiComponentFactory.CreateSecondaryButton("Lọc", 80, DesignTokens.ButtonHeightSm);
+        btnSearch.Margin = new Padding(DesignTokens.Space1, DesignTokens.Space1 + 2, DesignTokens.Space1, DesignTokens.Space1);
+        btnSearch.Click += (_, _) => LoadData();
 
-        filterPanel.Controls.AddRange(new Control[] { lblSearch, _txtSearch, _chkOnlyActive, _btnSearch });
-
-        // 2. Khu vực nhập liệu (Bottom)
-        var editorGroup = new GroupBox
+        var btnClearFilter = UiComponentFactory.CreateSecondaryButton("Xóa lọc", 86, DesignTokens.ButtonHeightSm);
+        btnClearFilter.Margin = new Padding(DesignTokens.Space1, DesignTokens.Space1 + 2, DesignTokens.Space1, DesignTokens.Space1);
+        btnClearFilter.Click += (_, _) =>
         {
-            Text = "Thông tin dịch vụ & đơn giá",
-            Dock = DockStyle.Bottom,
-            Height = 190,
-            BackColor = Color.White,
-            Padding = new Padding(12)
+            _txtSearch.Clear();
+            _chkOnlyActive.Checked = false;
+            LoadData();
         };
 
-        var lblMa = new Label { Text = "Mã dịch vụ (*):", AutoSize = true, Location = new Point(18, 34) };
-        _txtMaDichVu = new TextBox { Location = new Point(130, 30), Width = 180, CharacterCasing = CharacterCasing.Upper, MaxLength = 20 };
+        filterBar.Controls.AddRange(new Control[] { lblSearch, _txtSearch, _chkOnlyActive, btnSearch, btnClearFilter });
 
-        var lblTen = new Label { Text = "Tên dịch vụ (*):", AutoSize = true, Location = new Point(340, 34) };
-        _txtTenDichVu = new TextBox { Location = new Point(452, 30), Width = 280, MaxLength = 120 };
+        // 2. Summary Banner
+        var summaryBanner = UiComponentFactory.CreateSummaryBanner(out _lblSummary);
 
-        var lblDvt = new Label { Text = "Đơn vị tính (*):", AutoSize = true, Location = new Point(18, 74) };
-        _txtDonViTinh = new TextBox { Location = new Point(130, 70), Width = 180, MaxLength = 30, PlaceholderText = "kWh, m3, tháng..." };
+        // 3. Khu vực nhập liệu Card (Bottom)
+        var editorCard = UiComponentFactory.CreateCardPanel(new Padding(DesignTokens.Space4));
+        editorCard.Dock = DockStyle.Bottom;
+        editorCard.Height = 204;
 
-        var lblDonGia = new Label { Text = "Đơn giá (VNĐ):", AutoSize = true, Location = new Point(340, 74) };
+        var lblHeader = UiComponentFactory.CreateSectionHeader("Thông tin dịch vụ & đơn giá");
+        var formBody = new Panel { Dock = DockStyle.Fill };
+
+        var lblMa = new Label { Text = "Mã dịch vụ (*):", AutoSize = true, Location = new Point(4, 14), ForeColor = DesignTokens.TextSecondary };
+        _txtMaDichVu = new TextBox { Location = new Point(116, 10), Width = 180, CharacterCasing = CharacterCasing.Upper, MaxLength = 20 };
+        _txtMaDichVu.TextChanged += (_, _) => _errorProvider.SetError(_txtMaDichVu, string.Empty);
+
+        var lblTen = new Label { Text = "Tên dịch vụ (*):", AutoSize = true, Location = new Point(328, 14), ForeColor = DesignTokens.TextSecondary };
+        _txtTenDichVu = new TextBox { Location = new Point(440, 10), Width = 280, MaxLength = 120 };
+        _txtTenDichVu.TextChanged += (_, _) => _errorProvider.SetError(_txtTenDichVu, string.Empty);
+
+        var lblDvt = new Label { Text = "Đơn vị tính (*):", AutoSize = true, Location = new Point(4, 54), ForeColor = DesignTokens.TextSecondary };
+        _txtDonViTinh = new TextBox { Location = new Point(116, 50), Width = 180, MaxLength = 30, PlaceholderText = "kWh, m3, Tháng..." };
+        _txtDonViTinh.TextChanged += (_, _) => _errorProvider.SetError(_txtDonViTinh, string.Empty);
+
+        var lblDonGia = new Label { Text = "Đơn giá (VNĐ):", AutoSize = true, Location = new Point(328, 54), ForeColor = DesignTokens.TextSecondary };
         _numDonGia = new NumericUpDown
         {
-            Location = new Point(452, 70),
+            Location = new Point(440, 50),
             Width = 180,
             Minimum = 0,
             Maximum = 100_000_000,
@@ -111,75 +120,63 @@ public class frm013_dm_dich_vu_bieu_gia : Form
             DecimalPlaces = 0
         };
 
-        _chkBatBuoc = new CheckBox { Text = "Dịch vụ bắt buộc", AutoSize = true, Location = new Point(130, 112) };
-        _chkDangApDung = new CheckBox { Text = "Đang áp dụng", AutoSize = true, Checked = true, Location = new Point(300, 112) };
+        _chkBatBuoc = new CheckBox { Text = "Dịch vụ bắt buộc", AutoSize = true, Location = new Point(116, 88) };
+        _chkDangApDung = new CheckBox { Text = "Đang áp dụng", AutoSize = true, Checked = true, Location = new Point(286, 88) };
 
-        _btnAdd = CreateActionButton("Thêm mới", new Point(130, 144), Color.FromArgb(22, 163, 74));
+        _btnAdd = UiComponentFactory.CreatePrimaryButton("Thêm mới", 110);
+        _btnAdd.Location = new Point(116, 118);
         _btnAdd.Click += (_, _) => HandleAdd();
 
-        _btnUpdate = CreateActionButton("Cập nhật", new Point(242, 144), Color.FromArgb(37, 99, 235));
+        _btnUpdate = UiComponentFactory.CreateSecondaryButton("Cập nhật", 104);
+        _btnUpdate.Location = new Point(236, 118);
         _btnUpdate.Enabled = false;
         _btnUpdate.Click += (_, _) => HandleUpdate();
 
-        _btnDelete = CreateActionButton("Xóa", new Point(354, 144), Color.FromArgb(220, 38, 38));
+        _btnDelete = UiComponentFactory.CreateDangerOutlineButton("Xóa", 92);
+        _btnDelete.Location = new Point(350, 118);
         _btnDelete.Enabled = false;
         _btnDelete.Click += (_, _) => HandleDelete();
 
-        _btnReset = CreateActionButton("Làm mới", new Point(466, 144), Color.FromArgb(100, 116, 139));
+        _btnReset = UiComponentFactory.CreateSecondaryButton("Làm mới", 96);
+        _btnReset.Location = new Point(452, 118);
         _btnReset.Click += (_, _) => ResetForm();
 
-        editorGroup.Controls.AddRange(new Control[]
+        formBody.Controls.AddRange(new Control[]
         {
             lblMa, _txtMaDichVu, lblTen, _txtTenDichVu,
             lblDvt, _txtDonViTinh, lblDonGia, _numDonGia,
             _chkBatBuoc, _chkDangApDung,
             _btnAdd, _btnUpdate, _btnDelete, _btnReset
         });
+        editorCard.Controls.Add(formBody);
+        editorCard.Controls.Add(lblHeader);
 
-        // 3. DataGridView danh sách dịch vụ (Fill)
-        _dgvDichVu = new DataGridView
-        {
-            Dock = DockStyle.Fill,
-            BackgroundColor = Color.White,
-            BorderStyle = BorderStyle.FixedSingle,
-            AutoGenerateColumns = false,
-            AllowUserToAddRows = false,
-            AllowUserToDeleteRows = false,
-            ReadOnly = true,
-            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            MultiSelect = false,
-            RowHeadersVisible = false,
-            ScrollBars = ScrollBars.Both,
-            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill
-        };
-        _dgvDichVu.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
-
+        // 4. DataGridView danh sách dịch vụ (Fill)
+        _dgvDichVu = UiComponentFactory.CreateDataGridView(DataGridViewAutoSizeColumnsMode.Fill);
         _dgvDichVu.Columns.AddRange(
             new DataGridViewTextBoxColumn { Name = "Id", HeaderText = "ID", DataPropertyName = "Id", FillWeight = 8, MinimumWidth = 50 },
             new DataGridViewTextBoxColumn { Name = "MaDichVu", HeaderText = "Mã dịch vụ", DataPropertyName = "MaDichVu", FillWeight = 16, MinimumWidth = 95 },
             new DataGridViewTextBoxColumn { Name = "TenDichVu", HeaderText = "Tên dịch vụ", DataPropertyName = "TenDichVu", FillWeight = 32, MinimumWidth = 140 },
             new DataGridViewTextBoxColumn { Name = "DonViTinh", HeaderText = "Đơn vị tính", DataPropertyName = "DonViTinh", FillWeight = 14, MinimumWidth = 90 },
-            new DataGridViewTextBoxColumn
-            {
-                Name = "DonGia",
-                HeaderText = "Đơn giá (VNĐ)",
-                DataPropertyName = "DonGia",
-                FillWeight = 16,
-                MinimumWidth = 110,
-                DefaultCellStyle = new DataGridViewCellStyle { Format = "#,##0", Alignment = DataGridViewContentAlignment.MiddleRight }
-            },
+            new DataGridViewTextBoxColumn { Name = "DonGia", HeaderText = "Đơn giá (VNĐ)", DataPropertyName = "DonGia", FillWeight = 16, MinimumWidth = 110 },
             new DataGridViewCheckBoxColumn { Name = "LaDichVuBatBuoc", HeaderText = "Bắt buộc", DataPropertyName = "LaDichVuBatBuoc", FillWeight = 10, MinimumWidth = 80 },
             new DataGridViewCheckBoxColumn { Name = "DangApDung", HeaderText = "Đang áp dụng", DataPropertyName = "DangApDung", FillWeight = 12, MinimumWidth = 95 }
         );
+        UiComponentFactory.ConfigureMoneyColumn(_dgvDichVu, "DonGia", "Đơn giá (VNĐ)");
         _dgvDichVu.SelectionChanged += (_, _) => BindSelectedRow();
 
-        var gridContainer = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 10, 0, 10) };
-        gridContainer.Controls.Add(_dgvDichVu);
+        var gridCard = UiComponentFactory.CreateCardPanel(new Padding(1));
+        gridCard.Dock = DockStyle.Fill;
+        gridCard.Controls.Add(_dgvDichVu);
+        _lblEmpty = UiComponentFactory.CreateEmptyStateOverlay(gridCard, "Chưa có dịch vụ nào phù hợp với bộ lọc.");
+
+        var gridContainer = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, DesignTokens.Space2, 0, DesignTokens.Space2) };
+        gridContainer.Controls.Add(gridCard);
 
         Controls.Add(gridContainer);
-        Controls.Add(editorGroup);
-        Controls.Add(filterPanel);
+        Controls.Add(editorCard);
+        Controls.Add(summaryBanner);
+        Controls.Add(filterBar);
     }
 
     private void LoadData()
@@ -188,6 +185,8 @@ public class frm013_dm_dich_vu_bieu_gia : Form
         {
             var data = _serviceCatalogService.Search(_txtSearch.Text, _chkOnlyActive.Checked);
             _dgvDichVu.DataSource = data.ToList();
+            UiComponentFactory.ToggleEmptyState(_dgvDichVu, _lblEmpty);
+            _lblSummary.Text = $"Tổng số dịch vụ: {data.Count} (Đang áp dụng: {data.Count(d => d.DangApDung)} | Bắt buộc: {data.Count(d => d.LaDichVuBatBuoc)})";
             ResetForm();
         }
         catch (Exception ex)
@@ -201,6 +200,7 @@ public class frm013_dm_dich_vu_bieu_gia : Form
         if (_dgvDichVu.CurrentRow?.DataBoundItem is not DichVu item)
             return;
 
+        _errorProvider.Clear();
         _selectedId = item.Id;
         _txtMaDichVu.Text = item.MaDichVu;
         _txtMaDichVu.ReadOnly = true;
@@ -290,32 +290,33 @@ public class frm013_dm_dich_vu_bieu_gia : Form
 
     private bool ValidateUiInput(bool requireCode)
     {
+        _errorProvider.Clear();
+        var valid = true;
+
         if (requireCode && string.IsNullOrWhiteSpace(_txtMaDichVu.Text))
         {
-            MessageBox.Show("Vui lòng nhập Mã dịch vụ.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            _txtMaDichVu.Focus();
-            return false;
+            _errorProvider.SetError(_txtMaDichVu, "Vui lòng nhập Mã dịch vụ.");
+            valid = false;
         }
 
         if (string.IsNullOrWhiteSpace(_txtTenDichVu.Text))
         {
-            MessageBox.Show("Vui lòng nhập Tên dịch vụ.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            _txtTenDichVu.Focus();
-            return false;
+            _errorProvider.SetError(_txtTenDichVu, "Vui lòng nhập Tên dịch vụ.");
+            valid = false;
         }
 
         if (string.IsNullOrWhiteSpace(_txtDonViTinh.Text))
         {
-            MessageBox.Show("Vui lòng nhập Đơn vị tính.", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            _txtDonViTinh.Focus();
-            return false;
+            _errorProvider.SetError(_txtDonViTinh, "Vui lòng nhập Đơn vị tính.");
+            valid = false;
         }
 
-        return true;
+        return valid;
     }
 
     private void ResetForm()
     {
+        _errorProvider.Clear();
         _selectedId = null;
         _txtMaDichVu.ReadOnly = false;
         _txtMaDichVu.Clear();
@@ -327,21 +328,6 @@ public class frm013_dm_dich_vu_bieu_gia : Form
         _btnUpdate.Enabled = false;
         _btnDelete.Enabled = false;
         _dgvDichVu.ClearSelection();
-    }
-
-    private static Button CreateActionButton(string text, Point location, Color backColor)
-    {
-        var btn = new Button
-        {
-            Text = text,
-            Location = location,
-            Size = new Size(102, 32),
-            BackColor = backColor,
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
-        };
-        btn.FlatAppearance.BorderSize = 0;
-        return btn;
     }
 
     private static void ShowError(Exception ex)

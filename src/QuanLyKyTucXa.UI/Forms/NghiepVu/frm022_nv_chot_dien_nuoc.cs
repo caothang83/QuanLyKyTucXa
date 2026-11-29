@@ -1,11 +1,14 @@
 using QuanLyKyTucXa.BLL.Services;
+using QuanLyKyTucXa.Domain.Contracts;
 using QuanLyKyTucXa.Domain.Entities;
 using QuanLyKyTucXa.Domain.Exceptions;
+using QuanLyKyTucXa.UI.Theme;
 
 namespace QuanLyKyTucXa.UI.Forms.NghiepVu;
 
 /// <summary>
-/// Form Master-Detail chốt chỉ số điện nước theo kỳ (TV2 - frm022).
+/// Form Master-Detail chốt chỉ số điện nước theo kỳ (TV2 - frm022):
+/// chọn Tòa nhà/Phòng trực quan qua IContractQueryService, tự lấy người chốt từ phiên đăng nhập và gắn ErrorProvider.
 /// </summary>
 public class frm022_nv_chot_dien_nuoc : Form
 {
@@ -14,27 +17,31 @@ public class frm022_nv_chot_dien_nuoc : Form
 
     private readonly UtilityMeterService _utilityMeterService;
     private readonly ServiceCatalogService _serviceCatalogService;
+    private readonly IContractQueryService _contractQueryService;
+    private readonly AuthService _authService;
 
     private int? _selectedId;
     private decimal _donGiaDien = DefaultElectricityPrice;
     private decimal _donGiaNuoc = DefaultWaterPrice;
+    private IReadOnlyList<RoomLookupItem> _rooms = Array.Empty<RoomLookupItem>();
+
+    private ErrorProvider _errorProvider = null!;
 
     // Master filter controls
     private NumericUpDown _numThang = null!;
     private NumericUpDown _numNam = null!;
-    private NumericUpDown _numToaNhaId = null!;
-    private CheckBox _chkLocToaNha = null!;
-    private Button _btnLoad = null!;
+    private ComboBox _cboToaNha = null!;
+    private Label _lblSummary = null!;
     private DataGridView _dgvChiSo = null!;
+    private Label _lblEmpty = null!;
 
     // Detail editor controls
-    private NumericUpDown _numPhongId = null!;
-    private Button _btnLayKyTruoc = null!;
+    private ComboBox _cboPhong = null!;
+    private Label _lblNguoiChotValue = null!;
     private NumericUpDown _numDienCu = null!;
     private NumericUpDown _numDienMoi = null!;
     private NumericUpDown _numNuocCu = null!;
     private NumericUpDown _numNuocMoi = null!;
-    private NumericUpDown _numNguoiChotId = null!;
 
     private Label _lblDienTieuThu = null!;
     private Label _lblNuocTieuThu = null!;
@@ -46,165 +53,170 @@ public class frm022_nv_chot_dien_nuoc : Form
 
     public frm022_nv_chot_dien_nuoc(
         UtilityMeterService utilityMeterService,
-        ServiceCatalogService serviceCatalogService)
+        ServiceCatalogService serviceCatalogService,
+        IContractQueryService contractQueryService,
+        AuthService authService)
     {
         _utilityMeterService = utilityMeterService ?? throw new ArgumentNullException(nameof(utilityMeterService));
         _serviceCatalogService = serviceCatalogService ?? throw new ArgumentNullException(nameof(serviceCatalogService));
+        _contractQueryService = contractQueryService ?? throw new ArgumentNullException(nameof(contractQueryService));
+        _authService = authService ?? throw new ArgumentNullException(nameof(authService));
 
         InitializeLayout();
         Load += (_, _) =>
         {
             LoadUnitPrices();
+            LoadLookups();
             LoadPeriodData();
         };
     }
 
     private void InitializeLayout()
     {
-        Text = "Chốt chỉ số điện nước theo kỳ";
-        BackColor = Color.FromArgb(245, 247, 250);
-        Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
-        Padding = new Padding(12);
+        UiComponentFactory.ApplyFormDefaults(this, "Chốt chỉ số điện nước theo kỳ");
+        _errorProvider = UiComponentFactory.CreateErrorProvider(this);
 
-        // 1. Thanh lọc Master (Top)
-        var filterPanel = new Panel
-        {
-            Dock = DockStyle.Top,
-            Height = 56,
-            BackColor = Color.White,
-            Padding = new Padding(12, 10, 12, 10)
-        };
-
-        var lblThang = new Label { Text = "Tháng:", AutoSize = true, Location = new Point(12, 17) };
+        // 1. Thanh lọc Master FlowLayoutPanel (Top)
+        var filterBar = UiComponentFactory.CreateFilterFlowBar();
+        var lblThang = UiComponentFactory.CreateFilterLabel("Tháng:");
         _numThang = new NumericUpDown
         {
-            Location = new Point(66, 13),
-            Width = 60,
+            Width = 58,
             Minimum = 1,
             Maximum = 12,
-            Value = DateTime.Today.Month
+            Value = DateTime.Today.Month,
+            Margin = new Padding(DesignTokens.Space1, DesignTokens.Space2, DesignTokens.Space2, DesignTokens.Space2)
         };
 
-        var lblNam = new Label { Text = "Năm:", AutoSize = true, Location = new Point(142, 17) };
+        var lblNam = UiComponentFactory.CreateFilterLabel("Năm:");
         _numNam = new NumericUpDown
         {
-            Location = new Point(186, 13),
-            Width = 80,
+            Width = 76,
             Minimum = 2000,
             Maximum = 2100,
-            Value = DateTime.Today.Year
+            Value = DateTime.Today.Year,
+            Margin = new Padding(DesignTokens.Space1, DesignTokens.Space2, DesignTokens.Space2, DesignTokens.Space2)
         };
 
-        _chkLocToaNha = new CheckBox { Text = "Lọc theo Tòa nhà ID:", AutoSize = true, Location = new Point(286, 16) };
-        _numToaNhaId = new NumericUpDown
+        var lblToaNha = UiComponentFactory.CreateFilterLabel("Tòa nhà:");
+        _cboToaNha = new ComboBox
         {
-            Location = new Point(440, 13),
-            Width = 70,
-            Minimum = 1,
-            Maximum = 1000,
-            Value = 1,
-            Enabled = false
-        };
-        _chkLocToaNha.CheckedChanged += (_, _) => _numToaNhaId.Enabled = _chkLocToaNha.Checked;
-
-        _btnLoad = CreateActionButton("Tải kỳ chốt", new Point(528, 11), Color.FromArgb(37, 99, 235), 110);
-        _btnLoad.Click += (_, _) => LoadPeriodData();
-
-        filterPanel.Controls.AddRange(new Control[]
-        {
-            lblThang, _numThang, lblNam, _numNam,
-            _chkLocToaNha, _numToaNhaId, _btnLoad
-        });
-
-        // 2. Khu vực nhập Detail (Bottom)
-        var detailGroup = new GroupBox
-        {
-            Text = "Chi tiết chốt chỉ số điện nước (Tự tính tiêu thụ & ước tính thành tiền)",
-            Dock = DockStyle.Bottom,
-            Height = 235,
-            BackColor = Color.White,
-            Padding = new Padding(12)
+            Width = 200,
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Margin = new Padding(DesignTokens.Space1, DesignTokens.Space2, DesignTokens.Space2, DesignTokens.Space2)
         };
 
-        var lblPhongId = new Label { Text = "Phòng ID (*):", AutoSize = true, Location = new Point(18, 34) };
-        _numPhongId = new NumericUpDown { Location = new Point(128, 30), Width = 110, Minimum = 1, Maximum = 100_000, Value = 1 };
+        var btnLoad = UiComponentFactory.CreateSecondaryButton("Lọc kỳ chốt", 104, DesignTokens.ButtonHeightSm);
+        btnLoad.Margin = new Padding(DesignTokens.Space1, DesignTokens.Space1 + 2, DesignTokens.Space1, DesignTokens.Space1);
+        btnLoad.Click += (_, _) => LoadPeriodData();
 
-        _btnLayKyTruoc = CreateActionButton("Lấy chỉ số kỳ trước", new Point(250, 28), Color.FromArgb(14, 116, 144), 155);
-        _btnLayKyTruoc.Click += (_, _) => LoadPreviousReading();
-
-        var lblNguoiChot = new Label { Text = "Người chốt ID:", AutoSize = true, Location = new Point(430, 34) };
-        _numNguoiChotId = new NumericUpDown { Location = new Point(536, 30), Width = 90, Minimum = 1, Maximum = 100_000, Value = 1 };
-
-        var lblDienCu = new Label { Text = "Điện cũ (kWh):", AutoSize = true, Location = new Point(18, 76) };
-        _numDienCu = CreateMeterInput(new Point(128, 72));
-
-        var lblDienMoi = new Label { Text = "Điện mới (kWh):", AutoSize = true, Location = new Point(270, 76) };
-        _numDienMoi = CreateMeterInput(new Point(386, 72));
-
-        var lblNuocCu = new Label { Text = "Nước cũ (m3):", AutoSize = true, Location = new Point(18, 116) };
-        _numNuocCu = CreateMeterInput(new Point(128, 112));
-
-        var lblNuocMoi = new Label { Text = "Nước mới (m3):", AutoSize = true, Location = new Point(270, 116) };
-        _numNuocMoi = CreateMeterInput(new Point(386, 112));
-
-        // Panel tóm tắt tính toán động bên phải
-        var summaryPanel = new Panel
+        var btnClearFilter = UiComponentFactory.CreateSecondaryButton("Xóa lọc", 86, DesignTokens.ButtonHeightSm);
+        btnClearFilter.Margin = new Padding(DesignTokens.Space1, DesignTokens.Space1 + 2, DesignTokens.Space1, DesignTokens.Space1);
+        btnClearFilter.Click += (_, _) =>
         {
-            Location = new Point(536, 70),
-            Size = new Size(340, 100),
-            BackColor = Color.FromArgb(248, 250, 252),
-            BorderStyle = BorderStyle.FixedSingle,
-            Padding = new Padding(10)
+            _numThang.Value = DateTime.Today.Month;
+            _numNam.Value = DateTime.Today.Year;
+            if (_cboToaNha.Items.Count > 0) _cboToaNha.SelectedIndex = 0;
+            LoadPeriodData();
         };
-        _lblDienTieuThu = new Label { Text = "Điện tiêu thụ: 0 kWh", AutoSize = true, Location = new Point(10, 10) };
-        _lblNuocTieuThu = new Label { Text = "Nước tiêu thụ: 0 m3", AutoSize = true, Location = new Point(10, 36) };
+
+        filterBar.Controls.AddRange(new Control[] { lblThang, _numThang, lblNam, _numNam, lblToaNha, _cboToaNha, btnLoad, btnClearFilter });
+
+        // 2. Summary Banner
+        var summaryBanner = UiComponentFactory.CreateSummaryBanner(out _lblSummary);
+
+        // 3. Khu vực nhập Detail Card (Bottom)
+        var detailCard = UiComponentFactory.CreateCardPanel(new Padding(DesignTokens.Space4));
+        detailCard.Dock = DockStyle.Bottom;
+        detailCard.Height = 232;
+
+        var lblHeader = UiComponentFactory.CreateSectionHeader("Chi tiết chốt chỉ số điện nước");
+        var body = new Panel { Dock = DockStyle.Fill };
+
+        var lblPhong = new Label { Text = "Phòng (*):", AutoSize = true, Location = new Point(4, 14), ForeColor = DesignTokens.TextSecondary };
+        _cboPhong = new ComboBox
+        {
+            Location = new Point(108, 10),
+            Width = 220,
+            DropDownStyle = ComboBoxStyle.DropDownList
+        };
+        _cboPhong.SelectedIndexChanged += (_, _) => _errorProvider.SetError(_cboPhong, string.Empty);
+
+        var btnLayKyTruoc = UiComponentFactory.CreateSecondaryButton("Lấy chỉ số kỳ trước", 148, DesignTokens.ButtonHeightSm);
+        btnLayKyTruoc.Location = new Point(338, 8);
+        btnLayKyTruoc.Click += (_, _) => LoadPreviousReading();
+
+        var lblNguoiChot = new Label { Text = "Người chốt:", AutoSize = true, Location = new Point(504, 14), ForeColor = DesignTokens.TextSecondary };
+        _lblNguoiChotValue = new Label
+        {
+            AutoSize = true,
+            Location = new Point(588, 14),
+            Font = DesignTokens.FontBodyBold,
+            ForeColor = DesignTokens.TextHeading,
+            Text = _authService.CurrentUser?.HoTen ?? "Kế toán (mặc định)"
+        };
+
+        var lblDienCu = new Label { Text = "Điện cũ (kWh):", AutoSize = true, Location = new Point(4, 54), ForeColor = DesignTokens.TextSecondary };
+        _numDienCu = CreateMeterInput(new Point(108, 50));
+
+        var lblDienMoi = new Label { Text = "Điện mới (kWh):", AutoSize = true, Location = new Point(250, 54), ForeColor = DesignTokens.TextSecondary };
+        _numDienMoi = CreateMeterInput(new Point(364, 50));
+
+        var lblNuocCu = new Label { Text = "Nước cũ (m3):", AutoSize = true, Location = new Point(4, 92), ForeColor = DesignTokens.TextSecondary };
+        _numNuocCu = CreateMeterInput(new Point(108, 88));
+
+        var lblNuocMoi = new Label { Text = "Nước mới (m3):", AutoSize = true, Location = new Point(250, 92), ForeColor = DesignTokens.TextSecondary };
+        _numNuocMoi = CreateMeterInput(new Point(364, 88));
+
+        // Card ước tính thành tiền dùng MutedSurface + thanh accent trái 3px
+        var summaryCard = new Panel
+        {
+            Location = new Point(504, 48),
+            Size = new Size(370, 92),
+            BackColor = DesignTokens.MutedSurface,
+            Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
+        };
+        var accent = new Panel { Dock = DockStyle.Left, Width = 3, BackColor = DesignTokens.Primary };
+        var summaryInner = new Panel { Dock = DockStyle.Fill, Padding = new Padding(12, 8, 8, 8) };
+        _lblDienTieuThu = new Label { Text = "Điện tiêu thụ: 0 kWh", AutoSize = true, Location = new Point(12, 8), ForeColor = DesignTokens.TextSecondary };
+        _lblNuocTieuThu = new Label { Text = "Nước tiêu thụ: 0 m3", AutoSize = true, Location = new Point(12, 32), ForeColor = DesignTokens.TextSecondary };
         _lblUocTinhThanhTien = new Label
         {
             Text = "Ước tính thành tiền: 0 VNĐ",
             AutoSize = true,
-            Location = new Point(10, 64),
-            Font = new Font("Segoe UI", 10F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(30, 58, 138)
+            Location = new Point(12, 58),
+            Font = DesignTokens.FontSection,
+            ForeColor = DesignTokens.TextHeading
         };
-        summaryPanel.Controls.AddRange(new Control[] { _lblDienTieuThu, _lblNuocTieuThu, _lblUocTinhThanhTien });
+        summaryInner.Controls.AddRange(new Control[] { _lblDienTieuThu, _lblNuocTieuThu, _lblUocTinhThanhTien });
+        summaryCard.Controls.Add(summaryInner);
+        summaryCard.Controls.Add(accent);
 
-        _btnRecord = CreateActionButton("Chốt chỉ số mới", new Point(128, 178), Color.FromArgb(22, 163, 74), 135);
+        _btnRecord = UiComponentFactory.CreatePrimaryButton("Chốt chỉ số mới", 140);
+        _btnRecord.Location = new Point(108, 144);
         _btnRecord.Click += (_, _) => HandleRecord();
 
-        _btnUpdate = CreateActionButton("Cập nhật chỉ số", new Point(275, 178), Color.FromArgb(37, 99, 235), 135);
+        _btnUpdate = UiComponentFactory.CreateSecondaryButton("Cập nhật chỉ số", 132);
+        _btnUpdate.Location = new Point(258, 144);
         _btnUpdate.Enabled = false;
         _btnUpdate.Click += (_, _) => HandleUpdate();
 
-        _btnReset = CreateActionButton("Làm mới", new Point(422, 178), Color.FromArgb(100, 116, 139), 100);
+        _btnReset = UiComponentFactory.CreateSecondaryButton("Làm mới", 96);
+        _btnReset.Location = new Point(400, 144);
         _btnReset.Click += (_, _) => ResetDetail();
 
-        detailGroup.Controls.AddRange(new Control[]
+        body.Controls.AddRange(new Control[]
         {
-            lblPhongId, _numPhongId, _btnLayKyTruoc, lblNguoiChot, _numNguoiChotId,
+            lblPhong, _cboPhong, btnLayKyTruoc, lblNguoiChot, _lblNguoiChotValue,
             lblDienCu, _numDienCu, lblDienMoi, _numDienMoi,
             lblNuocCu, _numNuocCu, lblNuocMoi, _numNuocMoi,
-            summaryPanel, _btnRecord, _btnUpdate, _btnReset
+            summaryCard, _btnRecord, _btnUpdate, _btnReset
         });
+        detailCard.Controls.Add(body);
+        detailCard.Controls.Add(lblHeader);
 
-        // 3. Bảng Master danh sách bản ghi chốt trong kỳ (10 cột -> DisplayedCells + MinimumWidth + cuộn ngang)
-        _dgvChiSo = new DataGridView
-        {
-            Dock = DockStyle.Fill,
-            BackgroundColor = Color.White,
-            BorderStyle = BorderStyle.FixedSingle,
-            AutoGenerateColumns = false,
-            AllowUserToAddRows = false,
-            AllowUserToDeleteRows = false,
-            ReadOnly = true,
-            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            MultiSelect = false,
-            RowHeadersVisible = false,
-            ScrollBars = ScrollBars.Both,
-            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells
-        };
-        _dgvChiSo.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
-
+        // 4. Bảng Master danh sách bản ghi chốt trong kỳ (Fill)
+        _dgvChiSo = UiComponentFactory.CreateDataGridView(DataGridViewAutoSizeColumnsMode.DisplayedCells);
         _dgvChiSo.Columns.AddRange(
             new DataGridViewTextBoxColumn { Name = "Id", HeaderText = "ID", DataPropertyName = "Id", MinimumWidth = 45 },
             new DataGridViewTextBoxColumn { Name = "PhongId", HeaderText = "Phòng ID", DataPropertyName = "PhongId", MinimumWidth = 80 },
@@ -214,24 +226,30 @@ public class frm022_nv_chot_dien_nuoc : Form
             new DataGridViewTextBoxColumn { Name = "ChiSoNuocCu", HeaderText = "Nước cũ", DataPropertyName = "ChiSoNuocCu", MinimumWidth = 75 },
             new DataGridViewTextBoxColumn { Name = "ChiSoNuocMoi", HeaderText = "Nước mới", DataPropertyName = "ChiSoNuocMoi", MinimumWidth = 80 },
             new DataGridViewTextBoxColumn { Name = "SoNuocTieuThu", HeaderText = "Nước TT (m3)", DataPropertyName = "SoNuocTieuThu", MinimumWidth = 105 },
-            new DataGridViewTextBoxColumn
-            {
-                Name = "NgayChot",
-                HeaderText = "Ngày chốt",
-                DataPropertyName = "NgayChot",
-                MinimumWidth = 95,
-                DefaultCellStyle = new DataGridViewCellStyle { Format = "dd/MM/yyyy" }
-            },
+            new DataGridViewTextBoxColumn { Name = "NgayChot", HeaderText = "Ngày chốt", DataPropertyName = "NgayChot", MinimumWidth = 95 },
             new DataGridViewCheckBoxColumn { Name = "DaLapHoaDon", HeaderText = "Đã lập HĐ", DataPropertyName = "DaLapHoaDon", MinimumWidth = 85 }
         );
+        UiComponentFactory.ConfigureNumberColumn(_dgvChiSo, "ChiSoDienCu", "Điện cũ");
+        UiComponentFactory.ConfigureNumberColumn(_dgvChiSo, "ChiSoDienMoi", "Điện mới");
+        UiComponentFactory.ConfigureNumberColumn(_dgvChiSo, "SoDienTieuThu", "Điện TT (kWh)");
+        UiComponentFactory.ConfigureNumberColumn(_dgvChiSo, "ChiSoNuocCu", "Nước cũ");
+        UiComponentFactory.ConfigureNumberColumn(_dgvChiSo, "ChiSoNuocMoi", "Nước mới");
+        UiComponentFactory.ConfigureNumberColumn(_dgvChiSo, "SoNuocTieuThu", "Nước TT (m3)");
+        UiComponentFactory.ConfigureDateColumn(_dgvChiSo, "NgayChot", "Ngày chốt");
         _dgvChiSo.SelectionChanged += (_, _) => BindSelectedRow();
 
-        var gridContainer = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 10, 0, 10) };
-        gridContainer.Controls.Add(_dgvChiSo);
+        var gridCard = UiComponentFactory.CreateCardPanel(new Padding(1));
+        gridCard.Dock = DockStyle.Fill;
+        gridCard.Controls.Add(_dgvChiSo);
+        _lblEmpty = UiComponentFactory.CreateEmptyStateOverlay(gridCard, "Chưa có bản ghi chốt chỉ số nào trong kỳ này.");
+
+        var gridContainer = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, DesignTokens.Space2, 0, DesignTokens.Space2) };
+        gridContainer.Controls.Add(gridCard);
 
         Controls.Add(gridContainer);
-        Controls.Add(detailGroup);
-        Controls.Add(filterPanel);
+        Controls.Add(detailCard);
+        Controls.Add(summaryBanner);
+        Controls.Add(filterBar);
     }
 
     private NumericUpDown CreateMeterInput(Point location)
@@ -239,13 +257,39 @@ public class frm022_nv_chot_dien_nuoc : Form
         var input = new NumericUpDown
         {
             Location = location,
-            Width = 120,
+            Width = 118,
             Minimum = 0,
             Maximum = 1_000_000,
             ThousandsSeparator = true
         };
-        input.ValueChanged += (_, _) => RecalculateSummary();
+        input.ValueChanged += (_, _) =>
+        {
+            _errorProvider.SetError(input, string.Empty);
+            RecalculateSummary();
+        };
         return input;
+    }
+
+    private void LoadLookups()
+    {
+        try
+        {
+            var buildings = _contractQueryService.GetBuildingLookups();
+            var buildingOptions = new List<BuildingOption> { new(null, "Tất cả tòa nhà") };
+            buildingOptions.AddRange(buildings.Select(b => new BuildingOption(b.Id, b.DisplayText)));
+            _cboToaNha.DataSource = buildingOptions;
+            _cboToaNha.DisplayMember = nameof(BuildingOption.DisplayText);
+            _cboToaNha.ValueMember = nameof(BuildingOption.Id);
+
+            _rooms = _contractQueryService.GetRoomLookups();
+            _cboPhong.DataSource = _rooms.ToList();
+            _cboPhong.DisplayMember = nameof(RoomLookupItem.DisplayText);
+            _cboPhong.ValueMember = nameof(RoomLookupItem.Id);
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex);
+        }
     }
 
     private void LoadUnitPrices()
@@ -266,7 +310,7 @@ public class frm022_nv_chot_dien_nuoc : Form
         }
         catch
         {
-            // Giữ đơn giá mặc định nếu CSDL chưa sẵn sàng hoặc chưa có dữ liệu dịch vụ
+            // Giữ đơn giá mặc định nếu CSDL chưa có dịch vụ
         }
     }
 
@@ -274,9 +318,11 @@ public class frm022_nv_chot_dien_nuoc : Form
     {
         try
         {
-            int? toaNhaId = _chkLocToaNha.Checked ? (int)_numToaNhaId.Value : null;
+            int? toaNhaId = (_cboToaNha.SelectedItem as BuildingOption)?.Id;
             var data = _utilityMeterService.GetByPeriod((int)_numThang.Value, (int)_numNam.Value, toaNhaId);
             _dgvChiSo.DataSource = data.ToList();
+            UiComponentFactory.ToggleEmptyState(_dgvChiSo, _lblEmpty);
+            _lblSummary.Text = $"Kỳ {(int)_numThang.Value:D2}/{(int)_numNam.Value}: {data.Count} phòng đã chốt | Tổng điện: {data.Sum(x => x.SoDienTieuThu):#,##0} kWh | Tổng nước: {data.Sum(x => x.SoNuocTieuThu):#,##0} m3";
             ResetDetail();
         }
         catch (Exception ex)
@@ -287,12 +333,15 @@ public class frm022_nv_chot_dien_nuoc : Form
 
     private void LoadPreviousReading()
     {
+        if (_cboPhong.SelectedItem is not RoomLookupItem room)
+            return;
+
         try
         {
-            var latest = _utilityMeterService.GetLatestByPhong((int)_numPhongId.Value);
+            var latest = _utilityMeterService.GetLatestByPhong(room.Id);
             if (latest is null)
             {
-                MessageBox.Show("Chưa có dữ liệu chốt kỳ trước cho phòng này. Chỉ số cũ đặt về 0.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show($"Chưa có dữ liệu kỳ trước cho {room.DisplayText}. Chỉ số cũ đặt về 0.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 _numDienCu.Value = 0;
                 _numNuocCu.Value = 0;
                 return;
@@ -315,16 +364,20 @@ public class frm022_nv_chot_dien_nuoc : Form
         if (_dgvChiSo.CurrentRow?.DataBoundItem is not ChiSoDienNuoc item)
             return;
 
+        _errorProvider.Clear();
         _selectedId = item.Id;
-        _numPhongId.Value = Math.Clamp(item.PhongId, _numPhongId.Minimum, _numPhongId.Maximum);
-        _numPhongId.Enabled = false;
+        var matchedRoom = _rooms.FirstOrDefault(r => r.Id == item.PhongId);
+        if (matchedRoom is not null)
+        {
+            _cboPhong.SelectedItem = matchedRoom;
+        }
+        _cboPhong.Enabled = false;
         _numDienCu.Value = item.ChiSoDienCu;
         _numDienCu.Enabled = false;
         _numDienMoi.Value = item.ChiSoDienMoi;
         _numNuocCu.Value = item.ChiSoNuocCu;
         _numNuocCu.Enabled = false;
         _numNuocMoi.Value = item.ChiSoNuocMoi;
-        _numNguoiChotId.Value = Math.Clamp(item.NguoiChotId, _numNguoiChotId.Minimum, _numNguoiChotId.Maximum);
 
         _btnUpdate.Enabled = !item.DaLapHoaDon;
         RecalculateSummary();
@@ -335,19 +388,22 @@ public class frm022_nv_chot_dien_nuoc : Form
         if (!ValidateUiInput())
             return;
 
+        var room = (RoomLookupItem)_cboPhong.SelectedItem!;
+        var nguoiChotId = _authService.CurrentUser?.Id ?? 1;
+
         try
         {
             _utilityMeterService.RecordReading(
-                (int)_numPhongId.Value,
+                room.Id,
                 (int)_numThang.Value,
                 (int)_numNam.Value,
                 (int)_numDienCu.Value,
                 (int)_numDienMoi.Value,
                 (int)_numNuocCu.Value,
                 (int)_numNuocMoi.Value,
-                (int)_numNguoiChotId.Value);
+                nguoiChotId);
 
-            MessageBox.Show("Chốt chỉ số điện nước thành công.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show($"Chốt chỉ số điện nước cho {room.DisplayText} thành công.", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Information);
             LoadPeriodData();
         }
         catch (Exception ex)
@@ -375,21 +431,28 @@ public class frm022_nv_chot_dien_nuoc : Form
 
     private bool ValidateUiInput()
     {
+        _errorProvider.Clear();
+        var valid = true;
+
+        if (_cboPhong.SelectedItem is not RoomLookupItem)
+        {
+            _errorProvider.SetError(_cboPhong, "Vui lòng chọn phòng.");
+            valid = false;
+        }
+
         if (_numDienMoi.Value < _numDienCu.Value)
         {
-            MessageBox.Show("Chỉ số điện mới không được nhỏ hơn chỉ số điện cũ.", "Dữ liệu không hợp lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            _numDienMoi.Focus();
-            return false;
+            _errorProvider.SetError(_numDienMoi, "Chỉ số điện mới không được nhỏ hơn chỉ số điện cũ.");
+            valid = false;
         }
 
         if (_numNuocMoi.Value < _numNuocCu.Value)
         {
-            MessageBox.Show("Chỉ số nước mới không được nhỏ hơn chỉ số nước cũ.", "Dữ liệu không hợp lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            _numNuocMoi.Focus();
-            return false;
+            _errorProvider.SetError(_numNuocMoi, "Chỉ số nước mới không được nhỏ hơn chỉ số nước cũ.");
+            valid = false;
         }
 
-        return true;
+        return valid;
     }
 
     private void RecalculateSummary()
@@ -405,8 +468,9 @@ public class frm022_nv_chot_dien_nuoc : Form
 
     private void ResetDetail()
     {
+        _errorProvider.Clear();
         _selectedId = null;
-        _numPhongId.Enabled = true;
+        _cboPhong.Enabled = true;
         _numDienCu.Enabled = true;
         _numNuocCu.Enabled = true;
         _numDienCu.Value = 0;
@@ -418,24 +482,11 @@ public class frm022_nv_chot_dien_nuoc : Form
         RecalculateSummary();
     }
 
-    private static Button CreateActionButton(string text, Point location, Color backColor, int width)
-    {
-        var btn = new Button
-        {
-            Text = text,
-            Location = location,
-            Size = new Size(width, 32),
-            BackColor = backColor,
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat
-        };
-        btn.FlatAppearance.BorderSize = 0;
-        return btn;
-    }
-
     private static void ShowError(Exception ex)
     {
         var icon = ex is DomainException ? MessageBoxIcon.Warning : MessageBoxIcon.Error;
         MessageBox.Show(ex.Message, "Thông báo", MessageBoxButtons.OK, icon);
     }
+
+    private sealed record BuildingOption(int? Id, string DisplayText);
 }
