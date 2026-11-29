@@ -1,40 +1,48 @@
-using System.Text;
 using QuanLyKyTucXa.BLL.DTOs;
+using QuanLyKyTucXa.BLL.Patterns.Factory;
 using QuanLyKyTucXa.BLL.Services;
 using QuanLyKyTucXa.Domain.Entities;
 using QuanLyKyTucXa.Domain.Enums;
+using QuanLyKyTucXa.Domain.Exceptions;
+using QuanLyKyTucXa.UI.Theme;
 
 namespace QuanLyKyTucXa.UI.Forms.BaoCao;
 
 /// <summary>
 /// 2 Báo cáo của TV1:
-/// 1) Tỷ lệ lấp đầy phòng/giường theo tòa nhà (bảng + biểu đồ cột GDI+).
+/// 1) Tỷ lệ lấp đầy phòng/giường theo tòa nhà (bảng + biểu đồ cột chuẩn GDI+).
 /// 2) Danh sách sinh viên đang lưu trú & hợp đồng sắp hết hạn.
+/// Hỗ trợ xuất Excel & PDF qua ReportExporterFactory.
 /// </summary>
 public class frm030_bc_luu_tru_lap_day : Form
 {
     private readonly RoomManagementService _roomService;
     private readonly ContractService _contractService;
     private readonly StudentService _studentService;
+    private readonly ReportExporterFactory _exporterFactory;
 
     private IReadOnlyList<OccupancyReportDto> _occupancyData = Array.Empty<OccupancyReportDto>();
     private DataGridView _dgvOccupancy = null!;
+    private Label _lblEmptyOccupancy = null!;
     private Panel _pnlChart = null!;
     private Label _lblOccupancyTotal = null!;
 
     private NumericUpDown _numDaysAhead = null!;
     private CheckBox _chkShowAllActive = null!;
     private DataGridView _dgvExpiring = null!;
+    private Label _lblEmptyExpiring = null!;
     private Label _lblExpiringTotal = null!;
 
     public frm030_bc_luu_tru_lap_day(
         RoomManagementService roomService,
         ContractService contractService,
-        StudentService studentService)
+        StudentService studentService,
+        ReportExporterFactory exporterFactory)
     {
         _roomService = roomService ?? throw new ArgumentNullException(nameof(roomService));
         _contractService = contractService ?? throw new ArgumentNullException(nameof(contractService));
         _studentService = studentService ?? throw new ArgumentNullException(nameof(studentService));
+        _exporterFactory = exporterFactory ?? throw new ArgumentNullException(nameof(exporterFactory));
 
         InitializeLayout();
         Load += (_, _) => TaiToanBoBaoCao();
@@ -42,72 +50,125 @@ public class frm030_bc_luu_tru_lap_day : Form
 
     private void InitializeLayout()
     {
-        Text = "Báo cáo Lưu trú & Tỷ lệ lấp đầy";
-        BackColor = Color.FromArgb(245, 247, 250);
-        Font = new Font("Segoe UI", 9.5F, FontStyle.Regular);
+        UiComponentFactory.ApplyFormDefaults(this, "Báo cáo Lưu trú & Tỷ lệ lấp đầy");
 
         var tabs = new TabControl { Dock = DockStyle.Fill };
 
         // ==================== TAB 1: TỶ LỆ LẤP ĐẦY ====================
-        var tabOccupancy = new TabPage("1. Tỷ lệ lấp đầy theo tòa nhà") { BackColor = Color.White, Padding = new Padding(10) };
-
-        var pnlOccTop = new Panel { Dock = DockStyle.Top, Height = 44 };
-        _lblOccupancyTotal = new Label
+        var tabOccupancy = new TabPage("1. Tỷ lệ lấp đầy theo tòa nhà")
         {
-            Location = new Point(4, 12),
-            Size = new Size(650, 22),
-            Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(30, 58, 138)
+            BackColor = DesignTokens.Canvas,
+            Padding = new Padding(DesignTokens.Space2)
         };
-        var btnRefreshOcc = CreateButton("Làm mới", new Point(670, 6), 95, Color.FromArgb(30, 58, 138));
+
+        var pnlOccFilter = UiComponentFactory.CreateFilterFlowBar();
+        var btnRefreshOcc = UiComponentFactory.CreatePrimaryButton("Làm mới số liệu", width: 132, height: DesignTokens.ButtonHeightSm);
+        btnRefreshOcc.Margin = new Padding(0, DesignTokens.Space1, DesignTokens.Space2, DesignTokens.Space1);
         btnRefreshOcc.Click += (_, _) => TaiBaoCaoLapDay();
-        var btnExportOcc = CreateButton("Xuất CSV", new Point(772, 6), 95, Color.FromArgb(22, 163, 74));
-        btnExportOcc.Click += (_, _) => XuatCsv(_dgvOccupancy, "BaoCao_TyLeLapDay");
-        pnlOccTop.Controls.AddRange(new Control[] { _lblOccupancyTotal, btnRefreshOcc, btnExportOcc });
+
+        var btnExcelOcc = UiComponentFactory.CreateSecondaryButton("Xuất Excel", width: 100, height: DesignTokens.ButtonHeightSm);
+        btnExcelOcc.Margin = new Padding(0, DesignTokens.Space1, DesignTokens.Space2, DesignTokens.Space1);
+        btnExcelOcc.Click += (_, _) => XuatBaoCao(_dgvOccupancy, ReportExportFormat.Excel, "BaoCao_TyLeLapDay", "BÁO CÁO TỶ LỆ LẤP ĐẦY THEO TÒA NHÀ");
+
+        var btnPdfOcc = UiComponentFactory.CreateSecondaryButton("Xuất PDF", width: 96, height: DesignTokens.ButtonHeightSm);
+        btnPdfOcc.Margin = new Padding(0, DesignTokens.Space1, 0, DesignTokens.Space1);
+        btnPdfOcc.Click += (_, _) => XuatBaoCao(_dgvOccupancy, ReportExportFormat.Pdf, "BaoCao_TyLeLapDay", "BÁO CÁO TỶ LỆ LẤP ĐẦY THEO TÒA NHÀ");
+
+        pnlOccFilter.Controls.AddRange(new Control[] { btnRefreshOcc, btnExcelOcc, btnPdfOcc });
+
+        var pnlOccSummary = UiComponentFactory.CreateSummaryBanner(out _lblOccupancyTotal);
+        _lblOccupancyTotal.Text = "Toàn KTX: 0/0 giường đang sử dụng   •   Tỷ lệ lấp đầy chung: 0.00%";
 
         var splitOcc = new SplitContainer
         {
             Dock = DockStyle.Fill,
             Orientation = Orientation.Horizontal,
-            SplitterDistance = 260
+            SplitterDistance = 240,
+            SplitterWidth = 8,
+            BackColor = DesignTokens.Canvas
         };
 
-        _dgvOccupancy = CreateGrid();
-        splitOcc.Panel1.Controls.Add(_dgvOccupancy);
+        var pnlOccGridCard = UiComponentFactory.CreateCardPanel(new Padding(1));
+        pnlOccGridCard.Dock = DockStyle.Fill;
+        _dgvOccupancy = UiComponentFactory.CreateDataGridView(DataGridViewAutoSizeColumnsMode.DisplayedCells);
+        pnlOccGridCard.Controls.Add(_dgvOccupancy);
+        _lblEmptyOccupancy = UiComponentFactory.CreateEmptyStateOverlay(pnlOccGridCard, "Chưa có dữ liệu tòa nhà / phòng ở.");
+        splitOcc.Panel1.Controls.Add(pnlOccGridCard);
 
-        _pnlChart = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(249, 250, 251), BorderStyle = BorderStyle.FixedSingle };
+        _pnlChart = UiComponentFactory.CreateCardPanel(new Padding(DesignTokens.Space3));
+        _pnlChart.Dock = DockStyle.Fill;
         _pnlChart.Paint += VeBieuDoLapDay;
         _pnlChart.Resize += (_, _) => _pnlChart.Invalidate();
         splitOcc.Panel2.Controls.Add(_pnlChart);
 
+        var spacerOcc = new Panel { Dock = DockStyle.Top, Height = DesignTokens.Space2, BackColor = Color.Transparent };
         tabOccupancy.Controls.Add(splitOcc);
-        tabOccupancy.Controls.Add(pnlOccTop);
+        tabOccupancy.Controls.Add(spacerOcc);
+        tabOccupancy.Controls.Add(pnlOccSummary);
+        tabOccupancy.Controls.Add(pnlOccFilter);
 
         // ==================== TAB 2: SV LƯU TRÚ & SẮP HẾT HẠN ====================
-        var tabExpiring = new TabPage("2. SV lưu trú & Hợp đồng sắp hết hạn") { BackColor = Color.White, Padding = new Padding(10) };
-
-        var pnlExpTop = new Panel { Dock = DockStyle.Top, Height = 56 };
-        pnlExpTop.Controls.Add(new Label { Text = "Sắp hết hạn trong (ngày):", Location = new Point(4, 10), AutoSize = true });
-        _numDaysAhead = new NumericUpDown { Location = new Point(172, 7), Width = 70, Minimum = 1, Maximum = 365, Value = 30 };
-        _chkShowAllActive = new CheckBox { Text = "Hiển thị tất cả HĐ đang hiệu lực", Location = new Point(256, 9), AutoSize = true };
-
-        var btnFilterExp = CreateButton("Xem báo cáo", new Point(490, 5), 110, Color.FromArgb(30, 58, 138));
-        btnFilterExp.Click += (_, _) => TaiBaoCaoSapHetHan();
-        var btnExportExp = CreateButton("Xuất CSV", new Point(608, 5), 95, Color.FromArgb(22, 163, 74));
-        btnExportExp.Click += (_, _) => XuatCsv(_dgvExpiring, "BaoCao_SinhVien_SapHetHanHD");
-
-        _lblExpiringTotal = new Label
+        var tabExpiring = new TabPage("2. Sinh viên lưu trú & Hợp đồng sắp hết hạn")
         {
-            Location = new Point(4, 34),
-            Size = new Size(700, 20),
-            Font = new Font("Segoe UI", 9F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(180, 83, 9)
+            BackColor = DesignTokens.Canvas,
+            Padding = new Padding(DesignTokens.Space2)
         };
-        pnlExpTop.Controls.AddRange(new Control[] { _numDaysAhead, _chkShowAllActive, btnFilterExp, btnExportExp, _lblExpiringTotal });
 
-        _dgvExpiring = CreateGrid();
-        tabExpiring.Controls.Add(_dgvExpiring);
-        tabExpiring.Controls.Add(pnlExpTop);
+        var pnlExpFilter = UiComponentFactory.CreateFilterFlowBar();
+        pnlExpFilter.Controls.Add(UiComponentFactory.CreateFilterLabel("Sắp hết hạn trong (ngày):"));
+        _numDaysAhead = new NumericUpDown
+        {
+            Width = 72,
+            Minimum = 1,
+            Maximum = 365,
+            Value = 30,
+            Margin = new Padding(0, DesignTokens.Space2, DesignTokens.Space3, DesignTokens.Space2)
+        };
+        pnlExpFilter.Controls.Add(_numDaysAhead);
+
+        _chkShowAllActive = new CheckBox
+        {
+            Text = "Hiển thị tất cả HĐ đang hiệu lực",
+            AutoSize = true,
+            ForeColor = DesignTokens.TextPrimary,
+            Margin = new Padding(0, DesignTokens.Space2 + 2, DesignTokens.Space3, DesignTokens.Space2)
+        };
+        _chkShowAllActive.CheckedChanged += (_, _) => _numDaysAhead.Enabled = !_chkShowAllActive.Checked;
+        pnlExpFilter.Controls.Add(_chkShowAllActive);
+
+        var btnFilterExp = UiComponentFactory.CreatePrimaryButton("Xem báo cáo", width: 112, height: DesignTokens.ButtonHeightSm);
+        btnFilterExp.Margin = new Padding(0, DesignTokens.Space2 - 2, DesignTokens.Space2, DesignTokens.Space2);
+        btnFilterExp.Click += (_, _) => TaiBaoCaoSapHetHan();
+        pnlExpFilter.Controls.Add(btnFilterExp);
+
+        var btnExcelExp = UiComponentFactory.CreateSecondaryButton("Xuất Excel", width: 100, height: DesignTokens.ButtonHeightSm);
+        btnExcelExp.Margin = new Padding(0, DesignTokens.Space2 - 2, DesignTokens.Space2, DesignTokens.Space2);
+        btnExcelExp.Click += (_, _) => XuatBaoCao(_dgvExpiring, ReportExportFormat.Excel, "BaoCao_SinhVien_SapHetHanHD", "DANH SÁCH SINH VIÊN LƯU TRÚ & HỢP ĐỒNG SẮP HẾT HẠN");
+        pnlExpFilter.Controls.Add(btnExcelExp);
+
+        var btnPdfExp = UiComponentFactory.CreateSecondaryButton("Xuất PDF", width: 96, height: DesignTokens.ButtonHeightSm);
+        btnPdfExp.Margin = new Padding(0, DesignTokens.Space2 - 2, 0, DesignTokens.Space2);
+        btnPdfExp.Click += (_, _) => XuatBaoCao(_dgvExpiring, ReportExportFormat.Pdf, "BaoCao_SinhVien_SapHetHanHD", "DANH SÁCH SINH VIÊN LƯU TRÚ & HỢP ĐỒNG SẮP HẾT HẠN");
+        pnlExpFilter.Controls.Add(btnPdfExp);
+
+        var pnlExpSummary = UiComponentFactory.CreateSummaryBanner(
+            out _lblExpiringTotal,
+            DesignTokens.Warning,
+            DesignTokens.WarningSoft,
+            DesignTokens.WarningText);
+        _lblExpiringTotal.Text = "Số hợp đồng sắp hết hạn: 0";
+
+        var pnlExpGridCard = UiComponentFactory.CreateCardPanel(new Padding(1));
+        pnlExpGridCard.Dock = DockStyle.Fill;
+        _dgvExpiring = UiComponentFactory.CreateDataGridView(DataGridViewAutoSizeColumnsMode.DisplayedCells);
+        pnlExpGridCard.Controls.Add(_dgvExpiring);
+        _lblEmptyExpiring = UiComponentFactory.CreateEmptyStateOverlay(pnlExpGridCard, "Không có hợp đồng nào khớp điều kiện thống kê.");
+
+        var spacerExp = new Panel { Dock = DockStyle.Top, Height = DesignTokens.Space2, BackColor = Color.Transparent };
+        tabExpiring.Controls.Add(pnlExpGridCard);
+        tabExpiring.Controls.Add(spacerExp);
+        tabExpiring.Controls.Add(pnlExpSummary);
+        tabExpiring.Controls.Add(pnlExpFilter);
 
         tabs.TabPages.AddRange(new[] { tabOccupancy, tabExpiring });
         Controls.Add(tabs);
@@ -152,27 +213,29 @@ public class frm030_bc_luu_tru_lap_day : Form
             x.TongSucChua,
             x.SoNguoiDangO,
             x.SoChoTrong,
-            TyLeLapDay = $"{x.TyLeLapDayPhanTram:0.00}%"
+            x.TyLeLapDayPhanTram
         }).ToList();
 
-        DatTieuDeCot(_dgvOccupancy, new Dictionary<string, string>
+        UiComponentFactory.SetHeaderTexts(_dgvOccupancy, new Dictionary<string, string>
         {
             ["MaToaNha"] = "Mã tòa",
-            ["TenToaNha"] = "Tên tòa nhà",
-            ["TongPhong"] = "Tổng phòng",
-            ["PhongConTrong"] = "Còn trống",
-            ["PhongDaDay"] = "Đã đầy",
-            ["PhongBaoTri"] = "Bảo trì",
-            ["TongSucChua"] = "Tổng sức chứa",
-            ["SoNguoiDangO"] = "Đang ở",
-            ["SoChoTrong"] = "Chỗ trống",
-            ["TyLeLapDay"] = "Tỷ lệ lấp đầy"
+            ["TenToaNha"] = "Tên tòa nhà"
         });
+        UiComponentFactory.ConfigureNumberColumn(_dgvOccupancy, "TongPhong", "Tổng phòng", "0");
+        UiComponentFactory.ConfigureNumberColumn(_dgvOccupancy, "PhongConTrong", "Còn trống", "0");
+        UiComponentFactory.ConfigureNumberColumn(_dgvOccupancy, "PhongDaDay", "Đã đầy", "0");
+        UiComponentFactory.ConfigureNumberColumn(_dgvOccupancy, "PhongBaoTri", "Bảo trì", "0");
+        UiComponentFactory.ConfigureNumberColumn(_dgvOccupancy, "TongSucChua", "Tổng sức chứa", "0");
+        UiComponentFactory.ConfigureNumberColumn(_dgvOccupancy, "SoNguoiDangO", "Đang ở", "0");
+        UiComponentFactory.ConfigureNumberColumn(_dgvOccupancy, "SoChoTrong", "Chỗ trống", "0");
+        UiComponentFactory.ConfigureNumberColumn(_dgvOccupancy, "TyLeLapDayPhanTram", "Tỷ lệ lấp đầy (%)", "0.00");
 
         var totalBeds = _occupancyData.Sum(x => x.TongSucChua);
         var occupied = _occupancyData.Sum(x => x.SoNguoiDangO);
         var rate = totalBeds == 0 ? 0m : Math.Round((decimal)occupied * 100m / totalBeds, 2);
-        _lblOccupancyTotal.Text = $"Toàn KTX: {occupied}/{totalBeds} giường đang sử dụng — Tỷ lệ lấp đầy chung: {rate:0.00}%";
+        _lblOccupancyTotal.Text = $"Toàn KTX: {occupied:#,##0}/{totalBeds:#,##0} giường đang sử dụng   •   Tỷ lệ lấp đầy chung: {rate:0.00}%";
+
+        UiComponentFactory.ToggleEmptyState(_dgvOccupancy, _lblEmptyOccupancy);
         _pnlChart.Invalidate();
     }
 
@@ -198,27 +261,29 @@ public class frm030_bc_luu_tru_lap_day : Form
                 HoTen = sv?.HoTen ?? string.Empty,
                 SoDienThoai = sv?.SoDienThoai ?? string.Empty,
                 MaPhong = p?.MaPhong ?? $"P#{c.PhongId}",
-                NgayBatDau = c.NgayBatDau.ToString("dd/MM/yyyy"),
-                NgayKetThuc = c.NgayKetThuc.ToString("dd/MM/yyyy"),
+                c.NgayBatDau,
+                c.NgayKetThuc,
                 SoNgayConLai = daysLeft
             };
         }).ToList();
 
-        DatTieuDeCot(_dgvExpiring, new Dictionary<string, string>
+        UiComponentFactory.SetHeaderTexts(_dgvExpiring, new Dictionary<string, string>
         {
             ["MaHopDong"] = "Mã hợp đồng",
             ["MaSinhVien"] = "Mã SV",
             ["HoTen"] = "Họ và tên",
             ["SoDienThoai"] = "Điện thoại",
-            ["MaPhong"] = "Mã phòng",
-            ["NgayBatDau"] = "Ngày bắt đầu",
-            ["NgayKetThuc"] = "Ngày kết thúc",
-            ["SoNgayConLai"] = "Số ngày còn lại"
+            ["MaPhong"] = "Mã phòng"
         });
+        UiComponentFactory.ConfigureDateColumn(_dgvExpiring, "NgayBatDau", "Ngày bắt đầu");
+        UiComponentFactory.ConfigureDateColumn(_dgvExpiring, "NgayKetThuc", "Ngày kết thúc");
+        UiComponentFactory.ConfigureNumberColumn(_dgvExpiring, "SoNgayConLai", "Số ngày còn lại", "0");
 
         _lblExpiringTotal.Text = _chkShowAllActive.Checked
             ? $"Tổng số sinh viên đang lưu trú (HĐ hiệu lực): {contracts.Count}"
             : $"Số hợp đồng sắp hết hạn trong {_numDaysAhead.Value} ngày tới: {contracts.Count}";
+
+        UiComponentFactory.ToggleEmptyState(_dgvExpiring, _lblEmptyExpiring);
     }
 
     private void VeBieuDoLapDay(object? sender, PaintEventArgs e)
@@ -226,28 +291,40 @@ public class frm030_bc_luu_tru_lap_day : Form
         var g = e.Graphics;
         g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
 
-        using var titleFont = new Font("Segoe UI", 10F, FontStyle.Bold);
-        using var labelFont = new Font("Segoe UI", 8.5F, FontStyle.Regular);
-        g.DrawString("BIỂU ĐỒ TỶ LỆ LẤP ĐẦY (%) THEO TÒA NHÀ", titleFont, Brushes.MidnightBlue, 16, 10);
+        using var titleBrush = new SolidBrush(DesignTokens.TextHeading);
+        using var textBrush = new SolidBrush(DesignTokens.TextPrimary);
+        using var mutedBrush = new SolidBrush(DesignTokens.TextSecondary);
+        using var axisPen = new Pen(DesignTokens.Border, 1f);
+        using var gridPen = new Pen(DesignTokens.BorderSubtle, 1f) { DashStyle = System.Drawing.Drawing2D.DashStyle.Dot };
+        using var barBrush = new SolidBrush(DesignTokens.Primary);
+
+        g.DrawString("Biểu đồ tỷ lệ lấp đầy (%) theo tòa nhà", DesignTokens.FontSection, titleBrush, 16, 12);
 
         if (_occupancyData.Count == 0)
         {
-            g.DrawString("Chưa có dữ liệu tòa nhà.", labelFont, Brushes.Gray, 16, 42);
+            g.DrawString("Chưa có dữ liệu tòa nhà để hiển thị biểu đồ.", DesignTokens.FontBody, mutedBrush, 16, 46);
             return;
         }
 
-        int marginLeft = 45, marginBottom = 42, marginTop = 44, marginRight = 24;
-        int chartWidth = Math.Max(100, _pnlChart.ClientSize.Width - marginLeft - marginRight);
+        int marginLeft = 56, marginBottom = 42, marginTop = 48, marginRight = 24;
+        int chartWidth = Math.Max(120, _pnlChart.ClientSize.Width - marginLeft - marginRight);
         int chartHeight = Math.Max(80, _pnlChart.ClientSize.Height - marginTop - marginBottom);
 
-        using var axisPen = new Pen(Color.Gray, 1);
+        // Vẽ trục Y với 5 mốc 0% -> 100% và đường lưới ngang
+        using var rightFormat = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center };
+        for (int step = 0; step <= 4; step++)
+        {
+            int pct = step * 25;
+            int yTick = marginTop + chartHeight - (int)(chartHeight * (pct / 100.0));
+            g.DrawLine(step == 0 ? axisPen : gridPen, marginLeft, yTick, marginLeft + chartWidth, yTick);
+            g.DrawString($"{pct}%", DesignTokens.FontCaption, mutedBrush, new RectangleF(4, yTick - 10, marginLeft - 10, 20), rightFormat);
+        }
         g.DrawLine(axisPen, marginLeft, marginTop, marginLeft, marginTop + chartHeight);
-        g.DrawLine(axisPen, marginLeft, marginTop + chartHeight, marginLeft + chartWidth, marginTop + chartHeight);
 
         int slotWidth = chartWidth / _occupancyData.Count;
-        int barWidth = Math.Clamp(slotWidth - 28, 24, 72);
+        int barWidth = Math.Clamp(slotWidth - 28, 28, 72);
+        using var centerFormat = new StringFormat { Alignment = StringAlignment.Center };
 
-        using var barBrush = new SolidBrush(Color.FromArgb(37, 99, 235));
         for (int i = 0; i < _occupancyData.Count; i++)
         {
             var item = _occupancyData[i];
@@ -256,12 +333,16 @@ public class frm030_bc_luu_tru_lap_day : Form
             int y = marginTop + chartHeight - barHeight;
 
             g.FillRectangle(barBrush, x, y, barWidth, barHeight);
-            g.DrawString($"{item.TyLeLapDayPhanTram:0.#}%", labelFont, Brushes.Black, x, Math.Max(marginTop - 16, y - 18));
-            g.DrawString(item.MaToaNha, labelFont, Brushes.Black, x, marginTop + chartHeight + 6);
+
+            var valueRect = new RectangleF(x - 10, Math.Max(marginTop - 18, y - 18), barWidth + 20, 16);
+            g.DrawString($"{item.TyLeLapDayPhanTram:0.#}%", DesignTokens.FontCaptionBold, textBrush, valueRect, centerFormat);
+
+            var labelRect = new RectangleF(x - 12, marginTop + chartHeight + 8, barWidth + 24, 18);
+            g.DrawString(item.MaToaNha, DesignTokens.FontCaption, mutedBrush, labelRect, centerFormat);
         }
     }
 
-    private static void XuatCsv(DataGridView grid, string defaultFileName)
+    private void XuatBaoCao(DataGridView grid, ReportExportFormat format, string defaultFileName, string reportTitle)
     {
         if (grid.Rows.Count == 0)
         {
@@ -269,76 +350,44 @@ public class frm030_bc_luu_tru_lap_day : Form
             return;
         }
 
-        using var sfd = new SaveFileDialog
+        try
         {
-            Filter = "CSV (UTF-8)|*.csv",
-            FileName = $"{defaultFileName}_{DateTime.Now:yyyyMMdd}.csv"
-        };
-
-        if (sfd.ShowDialog() != DialogResult.OK)
-            return;
-
-        var sb = new StringBuilder();
-        var visibleCols = grid.Columns.Cast<DataGridViewColumn>().Where(c => c.Visible).ToList();
-        sb.AppendLine(string.Join(",", visibleCols.Select(c => $"\"{c.HeaderText.Replace("\"", "\"\"")}\"")));
-
-        foreach (DataGridViewRow row in grid.Rows)
-        {
-            var values = visibleCols.Select(c =>
+            var exporter = _exporterFactory.CreateExporter(format);
+            using var sfd = new SaveFileDialog
             {
-                var text = Convert.ToString(row.Cells[c.Index].Value) ?? string.Empty;
-                return $"\"{text.Replace("\"", "\"\"")}\"";
-            });
-            sb.AppendLine(string.Join(",", values));
+                Filter = exporter.FileFilter,
+                FileName = $"{defaultFileName}_{DateTime.Now:yyyyMMdd}{exporter.FileExtension}"
+            };
+
+            if (sfd.ShowDialog(this) != DialogResult.OK)
+                return;
+
+            var visibleCols = grid.Columns.Cast<DataGridViewColumn>().Where(c => c.Visible).ToList();
+            var headers = visibleCols.Select(c => c.HeaderText).ToList();
+            var rows = new List<IReadOnlyList<string>>();
+
+            foreach (DataGridViewRow row in grid.Rows)
+            {
+                var values = visibleCols.Select(c =>
+                {
+                    var val = row.Cells[c.Index].Value;
+                    return val switch
+                    {
+                        DateTime dt => dt.ToString("dd/MM/yyyy"),
+                        decimal dec => dec.ToString(c.DefaultCellStyle.Format is { Length: > 0 } fmt ? fmt : "#,##0"),
+                        _ => Convert.ToString(val) ?? string.Empty
+                    };
+                }).ToList();
+                rows.Add(values);
+            }
+
+            exporter.Export(sfd.FileName, reportTitle, headers, rows);
+            MessageBox.Show($"Xuất báo cáo {exporter.FormatName} thành công:\n{sfd.FileName}", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
-
-        File.WriteAllText(sfd.FileName, sb.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
-        MessageBox.Show($"Xuất báo cáo thành công:\n{sfd.FileName}", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
-    }
-
-    private static DataGridView CreateGrid()
-    {
-        var grid = new DataGridView
+        catch (Exception ex)
         {
-            Dock = DockStyle.Fill,
-            BackgroundColor = Color.White,
-            BorderStyle = BorderStyle.FixedSingle,
-            ReadOnly = true,
-            AllowUserToAddRows = false,
-            AllowUserToDeleteRows = false,
-            MultiSelect = false,
-            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells,
-            ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
-            ScrollBars = ScrollBars.Both,
-            RowHeadersVisible = false
-        };
-        grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
-        return grid;
-    }
-
-    private static void DatTieuDeCot(DataGridView grid, Dictionary<string, string> headers)
-    {
-        foreach (var (colName, text) in headers)
-        {
-            if (grid.Columns[colName] is DataGridViewColumn col)
-                col.HeaderText = text;
+            var icon = ex is DomainException ? MessageBoxIcon.Warning : MessageBoxIcon.Error;
+            MessageBox.Show(ex.Message, "Thông báo", MessageBoxButtons.OK, icon);
         }
-    }
-
-    private static Button CreateButton(string text, Point location, int width, Color backColor)
-    {
-        var btn = new Button
-        {
-            Text = text,
-            Location = location,
-            Size = new Size(width, 30),
-            BackColor = backColor,
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat,
-            Font = new Font("Segoe UI", 8.5F, FontStyle.Bold)
-        };
-        btn.FlatAppearance.BorderSize = 0;
-        return btn;
     }
 }
